@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taschenwelt VR</title>
+<meta name="claude:search" content="WebXR-Player, der ein eigenes Game-Boy-ROM emuliert und die Spielwelt live als begehbare 3D-Welt in VR aufbaut. Man läuft in der Ego-Perspektive durch Städte und Routen, steuert wie auf dem Game Boy mit A, B, Start, Select und Steuerkreuz, Kämpfe und Menüs schweben als großer Bildschirm vor einem. Retro-Rollenspiel in Virtual Reality, Voxel-Look, Quest-Browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14102a;--ink:#f6f1e7;--red:#e8343a;--gold:#ffcf3a;--sky:#3d9bff;--muted:#b9b2d6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow:hidden}
+button,label.btn{font:500 16px Rubik,sans-serif;border:0;border-radius:12px;min-height:48px;padding:0 20px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;background:#2b2450;color:var(--ink)}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+button.main,label.main{background:var(--red);color:#fff}
+button.gold{background:var(--gold);color:#1b1530}
+button:disabled{opacity:.45;cursor:not-allowed}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#intro{position:fixed;inset:0;overflow:auto;background:radial-gradient(120% 90% at 70% 0%,#3d9bff 0%,#2a3fa8 32%,#14102a 70%);z-index:5}
+#intro .in{max-width:1120px;margin:0 auto;padding:28px 20px 40px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:center;min-height:100%}
+@media(max-width:820px){#intro .in{grid-template-columns:minmax(0,1fr)}}
+h1{font:400 clamp(26px,4.4vw,44px)/1.15 'Press Start 2P',monospace;margin:0 0 18px;color:var(--gold);text-shadow:4px 4px 0 #c0262c}
+.lead{font-size:18px;max-width:58ch;margin:0 0 22px}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 14px}
+.note{font-size:14px;color:var(--muted);max-width:62ch}
+#status{font-size:15px;margin:10px 0 0;min-height:24px;color:var(--gold)}
+.art{position:relative;aspect-ratio:1/1;border-radius:28px;overflow:hidden;background:linear-gradient(#7cc8ff,#cfeaff 55%,#7ccf6b 55%,#4fa24a);box-shadow:0 30px 80px #0008}
+.art svg{width:100%;height:100%;display:block}
+</style>
+<div id="intro"><div class="in">
+ <div>
+  <h1>Taschenwelt VR</h1>
+  <p class="lead">Dein Game-Boy-Abenteuer, aber du stehst mittendrin. Lade dein ROM, setz die Brille auf und lauf durch die Welt in der Ego-Perspektive. Gesteuert wird wie auf dem Game Boy.</p>
+  <div class="row">
+   <label class="btn main" for="romfile">ROM-Datei wählen<input id="romfile" type="file" accept=".gb,.gbc,.sgb,.bin" hidden></label>
+   <button id="resume" class="gold" hidden>Weiterspielen</button>
+  </div>
+  <div class="row">
+   <button id="vrbtn" disabled>VR starten</button>
+   <button id="arbtn" disabled hidden>AR-Diorama starten</button>
+   <button id="deskbtn" disabled>Am Bildschirm spielen</button>
+   <button id="xr-check">VR-Check</button>
+  </div>
+  <p id="status"></p>
+  <p class="note">Das ROM bleibt in deinem Browser und wird nirgendwohin hochgeladen. Spielstände aus dem Spiel (Speichern im Menü) werden lokal in diesem Browser gesichert. Gebaut für die deutsche Rote und Blaue Edition, andere Spiele laufen im Bildschirm-Modus.</p>
+ </div>
+ <div class="art" aria-hidden="true">
+  <svg viewBox="0 0 400 400">
+   <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb7ff"/><stop offset="1" stop-color="#dff2ff"/></linearGradient></defs>
+   <rect width="400" height="220" fill="url(#g1)"/>
+   <circle cx="310" cy="70" r="26" fill="#fff7c8"/>
+   <polygon points="0,400 400,400 400,220 0,220" fill="#78c35c"/>
+   <polygon points="150,400 250,400 215,220 185,220" fill="#e9d79a"/>
+   <g fill="#3f8f3b"><rect x="0" y="150" width="60" height="90"/><rect x="340" y="150" width="60" height="90"/></g>
+   <g fill="#2f6f2d"><rect x="0" y="150" width="60" height="14"/><rect x="340" y="150" width="60" height="14"/></g>
+   <rect x="70" y="160" width="90" height="70" fill="#f3f0e6"/><polygon points="62,162 168,162 150,128 80,128" fill="#e8343a"/>
+   <rect x="102" y="195" width="24" height="35" fill="#6b4b2a"/><rect x="80" y="175" width="16" height="14" fill="#7cc8ff"/><rect x="134" y="175" width="16" height="14" fill="#7cc8ff"/>
+   <rect x="240" y="168" width="80" height="62" fill="#f3f0e6"/><polygon points="232,170 328,170 312,138 248,138" fill="#3d6bff"/>
+   <rect x="268" y="198" width="22" height="32" fill="#6b4b2a"/>
+   <g fill="#5fae47"><rect x="20" y="300" width="40" height="22"/><rect x="330" y="290" width="46" height="26"/><rect x="60" y="340" width="34" height="20"/></g>
+   <rect x="96" y="250" width="208" height="120" rx="16" fill="#1b1530" opacity=".92"/>
+   <rect x="110" y="262" width="180" height="96" rx="6" fill="#f6f1e7"/>
+   <text x="124" y="300" font-family="'Press Start 2P',monospace" font-size="11" fill="#1b1530">Willkommen in</text>
+   <text x="124" y="322" font-family="'Press Start 2P',monospace" font-size="11" fill="#1b1530">deiner Welt!</text>
+   <polygon points="270,340 280,340 275,348" fill="#e8343a"/>
+  </svg>
+ </div>
+</div></div>
+
+<style>
+#bar{position:fixed;left:0;right:0;top:0;z-index:4;display:none;gap:8px;padding:10px;flex-wrap:wrap;background:linear-gradient(#14102ae6,#14102a00)}
+#bar button{min-height:44px;font-size:14px;padding:0 14px;background:#2b2450e6}
+#help{position:fixed;right:12px;bottom:12px;z-index:4;display:none;max-width:min(560px,calc(100vw - 24px));background:#14102af0;border-radius:16px;padding:16px 18px;font-size:14px;box-shadow:0 10px 40px #0009}
+#help h2{font:400 13px 'Press Start 2P',monospace;color:var(--gold);margin:0 0 10px}
+#help table{border-collapse:collapse;width:100%}#help td{padding:4px 8px 4px 0;vertical-align:top}#help td:first-child{color:var(--muted);white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:6;background:#1b1530ee;padding:10px 18px;border-radius:12px;font-weight:500;opacity:0;transition:opacity .3s;pointer-events:none}
+</style>
+<div id="bar">
+ <button id="b-vr">VR</button>
+ <button id="b-view">Ansicht: Ego</button>
+ <button id="b-screen">Bildschirm: Auto</button>
+ <button id="b-turn">Drehung: weich</button>
+ <button id="b-sound">Ton: an</button>
+ <button id="b-qs">Schnellspeichern</button>
+ <button id="b-ql">Schnell laden</button>
+ <button id="b-pad">Tasten: an</button>
+ <button id="b-xrcheck">VR-Check</button>
+ <button id="b-help">Steuerung</button>
+</div>
+<div id="help" role="dialog" aria-label="Steuerung">
+ <h2>Steuerung</h2>
+ <table>
+  <tr><td>Game Boy</td><td><b>VR-Controller</b> · Gamepad · Tastatur</td></tr>
+  <tr><td>Steuerkreuz</td><td>linker Stick · Steuerkreuz/Stick · Pfeiltasten oder WASD</td></tr>
+  <tr><td>A</td><td>A (rechts) · A · K oder X</td></tr>
+  <tr><td>B</td><td>B (rechts) · B · J oder Z</td></tr>
+  <tr><td>Start</td><td>Y (links) oder Stick drücken · Start · Enter</td></tr>
+  <tr><td>Select</td><td>X (links) · Select · Umschalt</td></tr>
+  <tr><td>L-Schulter</td><td>linker Trigger · LB · Q: Spielbildschirm einblenden</td></tr>
+  <tr><td>R-Schulter</td><td>rechter Trigger · RB · E: Ansicht Ego / Schulter / Diorama</td></tr>
+  <tr><td>Drehung</td><td>linker Griff: weich / sofort / aus</td></tr>
+  <tr><td>Turbo</td><td>rechter Griff halten · RT · Leertaste</td></tr>
+  <tr><td>Umsehen</td><td>Kopf drehen · rechter Stick (Drehung aus) · Maus ziehen</td></tr>
+ </table>
+</div>
+<div id="toast"></div>
+<style>
+#pad{position:fixed;inset:auto 0 0 0;z-index:4;display:none;justify-content:space-between;align-items:flex-end;padding:14px 18px 18px;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
+#pad .grp{pointer-events:auto;display:grid;gap:8px}
+#pad button{justify-content:center;min-height:64px;min-width:64px;border-radius:50%;font:700 18px Rubik,sans-serif;background:#2b2450d9;color:#fff;padding:0;touch-action:none}
+#pad button.on{background:var(--red)}
+#pad .dp{grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px)}
+#pad .dp button{border-radius:14px}
+#pad .ab{grid-template-columns:repeat(2,72px);align-items:center}
+#pad .ab button{min-height:72px;min-width:72px;background:#c0262cd9}
+#pad .mid{grid-template-columns:repeat(4,auto);align-self:flex-end}
+#pad .mid button{border-radius:24px;min-height:44px;font-size:13px;padding:0 14px}
+#xrhelp{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#0009;padding:16px}
+#xrhelp[hidden]{display:none!important}
+#xrhelp .box{background:#1b1530;border-radius:18px;padding:22px;max-width:640px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 20px 60px #000a}
+#xrhelp h2{font:400 15px 'Press Start 2P',monospace;color:var(--gold);margin:0 0 12px}
+#xrhelp table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}#xrhelp td{padding:5px 8px 5px 0;border-bottom:1px solid #ffffff1a;vertical-align:top;overflow-wrap:anywhere}#xrhelp td:first-child{color:var(--muted);width:45%}
+#xrhelp ol{padding-left:20px;margin:8px 0}
+</style>
+<div id="pad" aria-label="Game-Boy-Tasten">
+ <div class="grp dp"><span></span><button data-k="6" aria-label="Hoch">▲</button><span></span><button data-k="5" aria-label="Links">◀</button><span></span><button data-k="4" aria-label="Rechts">▶</button><span></span><button data-k="7" aria-label="Runter">▼</button><span></span></div>
+ <div class="grp mid"><button data-k="2">SELECT</button><button data-k="3">START</button><button data-a="L">L</button><button data-a="R">R</button></div>
+ <div class="grp ab"><button data-k="1">B</button><button data-k="0">A</button></div>
+</div>
+<div id="xrhelp" hidden role="dialog" aria-label="VR-Check"><div class="box">
+ <h2>VR-Check</h2>
+ <p id="xr-msg"></p>
+ <table id="xr-list"></table>
+ <p><b>So bekommst du VR zum Laufen:</b> Lade die Datei „Taschenwelt VR.html“ auf eine eigene Webadresse mit https, zum Beispiel per Drag-and-drop auf <a href="https://app.netlify.com/drop" target="_blank" rel="noopener">app.netlify.com/drop</a> oder als GitHub Pages. Öffne diese Adresse dann im Quest-Browser. Dort läuft die Seite nicht mehr im gesperrten Rahmen.</p>
+ <p class="note">Bis dahin kannst du am Bildschirm spielen: mit den Bildschirm-Tasten unten (Laserpointer), einem Gamepad oder der Tastatur.</p>
+ <div class="row"><button id="xr-close" class="gold">Verstanden</button></div>
+</div></div>
+<canvas id="c"></canvas>
+
+<script>// Kompakter Game-Boy-Emulator (DMG + Super-Game-Boy-Paletten) für den WebXR-Player
+(function (global) {
+'use strict';
+
+const CPU_HZ = 4194304;
+
+class APU {
+  constructor(sampleRate) {
+    this.sampleRate = sampleRate || 48000;
+    this.cyclesPerSample = CPU_HZ / this.sampleRate;
+    this.buf = new Float32Array(16384 * 2);
+    this.wpos = 0; this.rpos = 0; this.sampleAcc = 0;
+    this.regs = new Uint8Array(0x30);
+    this.wave = new Uint8Array(16);
+    this.on = false; this.fsCounter = 0; this.fsStep = 0;
+    this.ch = [0, 1, 2, 3].map(() => ({ en: false, dac: false, len: 0, lenEn: false, vol: 0, envDir: 0, envPer: 0, envCnt: 0, freq: 0, timer: 0, pos: 0, duty: 0,
+      swPer: 0, swDir: 0, swShift: 0, swCnt: 0, swEn: false, shadow: 0, lfsr: 0x7fff, width7: false, out: 0 }));
+    this.enabled = true;
+  }
+  read(a) {
+    const masks = [0x80,0x3f,0x00,0xff,0xbf, 0xff,0x3f,0x00,0xff,0xbf, 0x7f,0xff,0x9f,0xff,0xbf, 0xff,0xff,0x00,0x00,0xbf, 0x00,0x00];
+    if (a >= 0xff30 && a <= 0xff3f) return this.wave[a - 0xff30];
+    if (a === 0xff26) {
+      let v = (this.on ? 0x80 : 0) | 0x70;
+      for (let i = 0; i < 4; i++) if (this.ch[i].en) v |= 1 << i;
+      return v;
+    }
+    const i = a - 0xff10;
+    if (i < 0 || i >= 0x17) return 0xff;
+    return this.regs[i] | (masks[i] !== undefined ? masks[i] : 0xff);
+  }
+  write(a, v) {
+    if (a >= 0xff30 && a <= 0xff3f) { this.wave[a - 0xff30] = v; return; }
+    if (a === 0xff26) {
+      const was = this.on; this.on = !!(v & 0x80);
+      if (was && !this.on) { for (let i = 0xff10; i < 0xff26; i++) this.write(i, 0); this.ch.forEach(c => c.en = false); }
+      return;
+    }
+    if (!this.on) return;
+    const i = a - 0xff10;
+    if (i < 0 || i > 0x16) return;
+    this.regs[i] = v;
+    const ch = this.ch;
+    switch (a) {
+      case 0xff10: ch[0].swPer = (v >> 4) & 7; ch[0].swDir = (v >> 3) & 1; ch[0].swShift = v & 7; break;
+      case 0xff11: ch[0].duty = v >> 6; ch[0].len = 64 - (v & 63); break;
+      case 0xff12: this.envReg(ch[0], v); break;
+      case 0xff13: ch[0].freq = (ch[0].freq & 0x700) | v; break;
+      case 0xff14: ch[0].freq = (ch[0].freq & 0xff) | ((v & 7) << 8); ch[0].lenEn = !!(v & 0x40); if (v & 0x80) this.trigger(0); break;
+      case 0xff16: ch[1].duty = v >> 6; ch[1].len = 64 - (v & 63); break;
+      case 0xff17: this.envReg(ch[1], v); break;
+      case 0xff18: ch[1].freq = (ch[1].freq & 0x700) | v; break;
+      case 0xff19: ch[1].freq = (ch[1].freq & 0xff) | ((v & 7) << 8); ch[1].lenEn = !!(v & 0x40); if (v & 0x80) this.trigger(1); break;
+      case 0xff1a: ch[2].dac = !!(v & 0x80); if (!ch[2].dac) ch[2].en = false; break;
+      case 0xff1b: ch[2].len = 256 - v; break;
+      case 0xff1c: ch[2].vol = (v >> 5) & 3; break;
+      case 0xff1d: ch[2].freq = (ch[2].freq & 0x700) | v; break;
+      case 0xff1e: ch[2].freq = (ch[2].freq & 0xff) | ((v & 7) << 8); ch[2].lenEn = !!(v & 0x40); if (v & 0x80) this.trigger(2); break;
+      case 0xff20: ch[3].len = 64 - (v & 63); break;
+      case 0xff21: this.envReg(ch[3], v); break;
+      case 0xff22: break;
+      case 0xff23: ch[3].lenEn = !!(v & 0x40); if (v & 0x80) this.trigger(3); break;
+    }
+  }
+  envReg(c, v) { c.dac = (v & 0xf8) !== 0; if (!c.dac) c.en = false; }
+  trigger(n) {
+    const c = this.ch[n];
+    c.en = c.dac;
+    if (n === 2) { if (c.len === 0) c.len = 256; c.timer = (2048 - c.freq) * 2; c.pos = 0; return; }
+    if (c.len === 0) c.len = 64;
+    const env = this.regs[n === 0 ? 2 : n === 1 ? 7 : 0x11];
+    c.vol = env >> 4; c.envDir = (env >> 3) & 1; c.envPer = env & 7; c.envCnt = c.envPer || 8;
+    if (n === 3) { c.lfsr = 0x7fff; const r = this.regs[0x12]; c.timer = this.noisePeriod(r); }
+    else c.timer = (2048 - c.freq) * 4;
+    if (n === 0) {
+      c.shadow = c.freq; c.swCnt = c.swPer || 8; c.swEn = c.swPer > 0 || c.swShift > 0;
+      if (c.swShift > 0) this.sweepCalc(true);
+    }
+  }
+  noisePeriod(r) { const d = [8, 16, 32, 48, 64, 80, 96, 112][r & 7]; return d << (r >> 4); }
+  sweepCalc(write) {
+    const c = this.ch[0];
+    let nf = c.shadow >> c.swShift;
+    nf = c.swDir ? c.shadow - nf : c.shadow + nf;
+    if (nf > 2047) { c.en = false; return nf; }
+    if (write && c.swShift > 0) { c.shadow = nf; c.freq = nf; this.sweepCheck(); }
+    return nf;
+  }
+  sweepCheck() { const c = this.ch[0]; let nf = c.shadow >> c.swShift; nf = c.swDir ? c.shadow - nf : c.shadow + nf; if (nf > 2047) c.en = false; }
+  frameSeq() {
+    const s = this.fsStep; const ch = this.ch;
+    if ((s & 1) === 0) for (const c of ch) { if (c.lenEn && c.len > 0) { c.len--; if (c.len === 0) c.en = false; } }
+    if (s === 2 || s === 6) {
+      const c = ch[0];
+      if (--c.swCnt <= 0) { c.swCnt = c.swPer || 8; if (c.swEn && c.swPer > 0) this.sweepCalc(true); }
+    }
+    if (s === 7) for (const n of [0, 1, 3]) {
+      const c = ch[n]; if (c.envPer === 0) continue;
+      if (--c.envCnt <= 0) { c.envCnt = c.envPer; if (c.envDir && c.vol < 15) c.vol++; else if (!c.envDir && c.vol > 0) c.vol--; }
+    }
+    this.fsStep = (s + 1) & 7;
+  }
+  step(cyc) {
+    if (!this.enabled) return;
+    if (this.on) {
+      this.fsCounter += cyc;
+      while (this.fsCounter >= 8192) { this.fsCounter -= 8192; this.frameSeq(); }
+      const ch = this.ch;
+      const DUTY = [0x01, 0x81, 0x87, 0x7e];
+      for (let n = 0; n < 2; n++) {
+        const c = ch[n]; c.timer -= cyc;
+        while (c.timer <= 0) { c.timer += (2048 - c.freq) * 4; c.pos = (c.pos + 1) & 7; }
+        c.out = (c.en && ((DUTY[c.duty] >> c.pos) & 1)) ? c.vol : 0;
+      }
+      { const c = ch[2]; c.timer -= cyc;
+        while (c.timer <= 0) { c.timer += (2048 - c.freq) * 2; c.pos = (c.pos + 1) & 31; }
+        if (c.en && c.vol) { const b = this.wave[c.pos >> 1]; const s = (c.pos & 1) ? b & 15 : b >> 4; c.out = s >> ([4, 0, 1, 2][c.vol]); } else c.out = 0; }
+      { const c = ch[3]; c.timer -= cyc; const r = this.regs[0x12];
+        while (c.timer <= 0) {
+          c.timer += this.noisePeriod(r);
+          const x = (c.lfsr & 1) ^ ((c.lfsr >> 1) & 1);
+          c.lfsr = (c.lfsr >> 1) | (x << 14);
+          if (r & 8) c.lfsr = (c.lfsr & ~0x40) | (x << 6);
+        }
+        c.out = (c.en && !(c.lfsr & 1)) ? c.vol : 0; }
+    }
+    this.sampleAcc += cyc;
+    while (this.sampleAcc >= this.cyclesPerSample) {
+      this.sampleAcc -= this.cyclesPerSample;
+      let l = 0, r = 0;
+      if (this.on) {
+        const pan = this.regs[0x15], mv = this.regs[0x14];
+        for (let n = 0; n < 4; n++) {
+          const c = this.ch[n]; if (!c.dac) continue;
+          const s = (c.out / 7.5) - 1;
+          if (pan & (0x10 << n)) l += s;
+          if (pan & (1 << n)) r += s;
+        }
+        l *= (((mv >> 4) & 7) + 1) / 32; r *= ((mv & 7) + 1) / 32;
+      }
+      const w = this.wpos;
+      this.buf[w] = l; this.buf[w + 1] = r;
+      this.wpos = (w + 2) % this.buf.length;
+      if (this.wpos === this.rpos) this.rpos = (this.rpos + 2) % this.buf.length;
+    }
+  }
+  available() { return ((this.wpos - this.rpos + this.buf.length) % this.buf.length) >> 1; }
+  pull(outL, outR) {
+    const n = outL.length; let last = 0;
+    for (let i = 0; i < n; i++) {
+      if (this.rpos !== this.wpos) { outL[i] = this.buf[this.rpos]; outR[i] = this.buf[this.rpos + 1]; this.rpos = (this.rpos + 2) % this.buf.length; }
+      else { outL[i] = outL[i - 1] || 0; outR[i] = outR[i - 1] || 0; }
+    }
+  }
+}
+
+class SGB {
+  constructor(gb) {
+    this.gb = gb;
+    this.receiving = false; this.bits = 0; this.packet = new Uint8Array(16); this.prev = 0x30;
+    this.cmdBuf = []; this.cmdLen = 0;
+    this.players = 1; this.player = 0;
+    this.sysPal = new Uint16Array(512 * 4);
+    this.pal = new Uint16Array(16); // 4 Paletten x 4 Farben (RGB555)
+    this.atf = new Uint8Array(45 * 90);
+    this.attr = new Uint8Array(20 * 18);
+    this.pending = null; this.mask = 0; this.active = false;
+    this.palVersion = 0;
+    const def = [0x7fff, 0x56b5, 0x294a, 0x0000];
+    for (let p = 0; p < 4; p++) for (let i = 0; i < 4; i++) this.pal[p * 4 + i] = def[i];
+  }
+  write(v) {
+    const sel = v & 0x30;
+    if (this.players > 1 && (sel & 0x20) && !(this.prev & 0x20)) this.player = (this.player + 1) % this.players;
+    if (sel === 0x00) { this.receiving = true; this.bits = 0; this.packet.fill(0); }
+    else if (this.receiving && this.prev === 0x30 && (sel === 0x10 || sel === 0x20)) {
+      if (this.bits < 128) {
+        if (sel === 0x10) this.packet[this.bits >> 3] |= 1 << (this.bits & 7);
+        this.bits++;
+        if (this.bits === 128) { this.receiving = false; this.gotPacket(this.packet.slice()); }
+      }
+    }
+    this.prev = sel;
+  }
+  joyId() { return 0x0f - this.player; }
+  gotPacket(p) {
+    if (this.cmdBuf.length === 0) { this.cmdLen = (p[0] & 7) || 1; }
+    this.cmdBuf.push(p);
+    if (this.cmdBuf.length < this.cmdLen) return;
+    const data = new Uint8Array(this.cmdBuf.length * 16);
+    this.cmdBuf.forEach((pk, i) => data.set(pk, i * 16));
+    this.cmdBuf = [];
+    this.command(data[0] >> 3, data);
+  }
+  rgb(d, o) { return d[o] | (d[o + 1] << 8); }
+  command(cmd, d) {
+    this.active = true;
+    switch (cmd) {
+      case 0x00: case 0x01: case 0x02: case 0x03: {
+        const pa = [[0, 1], [2, 3], [0, 3], [1, 2]][cmd];
+        const c0 = this.rgb(d, 1);
+        for (let p = 0; p < 4; p++) this.pal[p * 4] = c0;
+        for (let i = 0; i < 3; i++) { this.pal[pa[0] * 4 + 1 + i] = this.rgb(d, 3 + i * 2); this.pal[pa[1] * 4 + 1 + i] = this.rgb(d, 9 + i * 2); }
+        this.palVersion++; break; }
+      case 0x04: { // ATTR_BLK
+        const n = d[1] & 0x1f;
+        for (let k = 0; k < n; k++) {
+          const o = 2 + k * 6; const ctl = d[o] & 7, pals = d[o + 1];
+          const x1 = d[o + 2] & 31, y1 = d[o + 3] & 31, x2 = d[o + 4] & 31, y2 = d[o + 5] & 31;
+          const pin = pals & 3, pbo = (pals >> 2) & 3, pout = (pals >> 4) & 3;
+          let cin = ctl & 1, cbo = ctl & 2, cout = ctl & 4;
+          let pb = pbo;
+          if (cin && !cbo && !cout) { cbo = 1; pb = pin; }
+          else if (cout && !cbo && !cin) { cbo = 1; pb = pout; }
+          for (let y = 0; y < 18; y++) for (let x = 0; x < 20; x++) {
+            const inside = x > x1 && x < x2 && y > y1 && y < y2;
+            const border = !inside && x >= x1 && x <= x2 && y >= y1 && y <= y2 && (x === x1 || x === x2 || y === y1 || y === y2);
+            if (inside && cin) this.attr[y * 20 + x] = pin;
+            else if (border && cbo) this.attr[y * 20 + x] = pb;
+            else if (!inside && !border && cout) this.attr[y * 20 + x] = pout;
+          }
+        }
+        this.palVersion++; break; }
+      case 0x05: { // ATTR_LIN
+        const n = d[1];
+        for (let k = 0; k < n && k < 110; k++) {
+          const b = d[2 + k]; const line = b & 31, pal = (b >> 5) & 3;
+          if (b & 0x80) { if (line < 18) for (let x = 0; x < 20; x++) this.attr[line * 20 + x] = pal; }
+          else if (line < 20) for (let y = 0; y < 18; y++) this.attr[y * 20 + line] = pal;
+        }
+        this.palVersion++; break; }
+      case 0x06: { // ATTR_DIV
+        const b = d[1], pr = b & 3, pl = (b >> 2) & 3, pon = (b >> 4) & 3, horiz = b & 0x40, c = d[2];
+        for (let y = 0; y < 18; y++) for (let x = 0; x < 20; x++) {
+          const v = horiz ? y : x;
+          this.attr[y * 20 + x] = v < c ? pl : v === c ? pon : pr;
+        }
+        this.palVersion++; break; }
+      case 0x07: { // ATTR_CHR
+        let x = d[1] % 20, y = d[2] % 18; const n = d[3] | (d[4] << 8), vert = d[5] & 1;
+        for (let k = 0; k < n && 6 + (k >> 2) < d.length; k++) {
+          const pal = (d[6 + (k >> 2)] >> (6 - (k & 3) * 2)) & 3;
+          this.attr[y * 20 + x] = pal;
+          if (vert) { y++; if (y >= 18) { y = 0; x = (x + 1) % 20; } } else { x++; if (x >= 20) { x = 0; y = (y + 1) % 18; } }
+        }
+        this.palVersion++; break; }
+      case 0x0a: { // PAL_SET
+        for (let p = 0; p < 4; p++) {
+          const idx = (d[1 + p * 2] | (d[2 + p * 2] << 8)) & 0x1ff;
+          for (let i = 0; i < 4; i++) this.pal[p * 4 + i] = this.sysPal[idx * 4 + i];
+        }
+        const c0 = this.pal[0]; for (let p = 1; p < 4; p++) this.pal[p * 4] = c0;
+        const f = d[9];
+        if (f & 0x80) this.applyAtf(f & 0x3f);
+        if (f & 0x40) this.mask = 0;
+        this.palVersion++; break; }
+      case 0x0b: this.pending = { type: 'pal', delay: 2 }; break;
+      case 0x15: this.pending = { type: 'attr', delay: 2 }; break;
+      case 0x16: if (d[1] & 0x40) this.mask = 0; this.applyAtf(d[1] & 0x3f); this.palVersion++; break; // ATTR_SET
+      case 0x11: this.players = [1, 2, 1, 4][d[1] & 3]; this.player = 0; break;
+      case 0x17: this.mask = d[1] & 3; break;
+      default: break;
+    }
+  }
+  applyAtf(n) {
+    if (n >= 45) return;
+    for (let i = 0; i < 360; i++) this.attr[i] = (this.atf[n * 90 + (i >> 2)] >> (6 - (i & 3) * 2)) & 3;
+  }
+  frame() {
+    if (!this.pending) return;
+    if (--this.pending.delay > 0) return;
+    const data = this.vramTransfer();
+    if (this.pending.type === 'pal') { for (let i = 0; i < 2048; i++) this.sysPal[i] = data[i * 2] | (data[i * 2 + 1] << 8); }
+    else this.atf.set(data.subarray(0, 4050));
+    this.pending = null;
+  }
+  vramTransfer() {
+    const gb = this.gb, out = new Uint8Array(4096), lcdc = gb.io[0x40];
+    const mapBase = (lcdc & 0x08) ? 0x1c00 : 0x1800;
+    for (let n = 0; n < 256; n++) {
+      const t = gb.vram[mapBase + (n / 20 | 0) * 32 + (n % 20)];
+      const addr = (lcdc & 0x10) ? t * 16 : 0x1000 + ((t << 24) >> 24) * 16;
+      for (let i = 0; i < 16; i++) out[n * 16 + i] = gb.vram[addr + i];
+    }
+    return out;
+  }
+}
+
+class GB {
+  constructor(rom, opts) {
+    opts = opts || {};
+    this.rom = rom;
+    this.cartType = rom[0x147];
+    const ramSizes = [0, 2048, 8192, 32768, 131072, 65536];
+    this.ram = new Uint8Array(Math.max(ramSizes[rom[0x149]] || 0, 8192));
+    this.romBanks = Math.max(2, rom.length >> 14);
+    this.mbc = [0x01, 0x02, 0x03].includes(this.cartType) ? 1 : [0x0f, 0x10, 0x11, 0x12, 0x13].includes(this.cartType) ? 3 : [0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e].includes(this.cartType) ? 5 : 0;
+    this.hasBattery = [0x03, 0x0f, 0x10, 0x13, 0x1b, 0x1e].includes(this.cartType);
+    this.romBank = 1; this.ramBank = 0; this.ramEnabled = false; this.mbc1Mode = 0;
+    this.vram = new Uint8Array(0x2000); this.wram = new Uint8Array(0x2000);
+    this.oam = new Uint8Array(0xa0); this.hram = new Uint8Array(0x7f); this.io = new Uint8Array(0x80);
+    this.ie = 0;
+    this.fb = new Uint8Array(160 * 144); // Graustufen 0..3 nach Palette
+    this.sgbEnabled = opts.sgb !== false && rom[0x146] === 0x03;
+    this.sgb = new SGB(this);
+    this.apu = new APU(opts.sampleRate);
+    this.keys = 0; // Bits: 0 A,1 B,2 Select,3 Start,4 Rechts,5 Links,6 Hoch,7 Runter
+    this.ramDirty = false;
+    this.vramDirty = true;
+    this.reset();
+  }
+  reset() {
+    this.a = 0x01; this.f = 0xb0; this.b = 0x00; this.c = 0x13; this.d = 0x00; this.e = 0xd8; this.h = 0x01; this.l = 0x4d;
+    if (this.sgbEnabled) { this.a = 0xff; this.f = 0x00; this.b = 0x00; this.c = 0x14; this.d = 0x00; this.e = 0x00; this.h = 0xc0; this.l = 0x60; }
+    this.sp = 0xfffe; this.pc = 0x100;
+    this.ime = false; this.imeDelay = 0; this.halted = false;
+    this.divCounter = 0xabcc; this.timaCounter = 0;
+    this.lineCycles = 0; this.ly = 0; this.winLine = 0; this.frameDone = false; this.statLine = false;
+    this.serialCycles = 0;
+    const io = this.io;
+    io[0x00] = 0xcf; io[0x05] = 0; io[0x06] = 0; io[0x07] = 0xf8; io[0x0f] = 0xe1;
+    io[0x40] = 0x91; io[0x41] = 0x85; io[0x42] = 0; io[0x43] = 0; io[0x45] = 0; io[0x47] = 0xfc; io[0x48] = 0xff; io[0x49] = 0xff; io[0x4a] = 0; io[0x4b] = 0;
+    this.apu.write(0xff26, 0xf1); this.apu.write(0xff24, 0x77); this.apu.write(0xff25, 0xf3);
+    this.frames = 0;
+  }
+  // ---------- Speicher ----------
+  read(a) {
+    if (a < 0x4000) {
+      if (this.mbc === 1 && this.mbc1Mode) { const bank = (this.ramBank << 5) % this.romBanks; return this.rom[bank * 0x4000 + a]; }
+      return this.rom[a];
+    }
+    if (a < 0x8000) return this.rom[((this.romBank % this.romBanks) << 14) + (a - 0x4000)];
+    if (a < 0xa000) return this.vram[a - 0x8000];
+    if (a < 0xc000) {
+      if (!this.ramEnabled || this.mbc === 0) return 0xff;
+      if (this.mbc === 3 && this.ramBank > 3) return 0;
+      const bank = (this.mbc === 1 && !this.mbc1Mode) ? 0 : this.ramBank;
+      return this.ram[((bank << 13) + (a - 0xa000)) % this.ram.length];
+    }
+    if (a < 0xe000) return this.wram[a - 0xc000];
+    if (a < 0xfe00) return this.wram[a - 0xe000];
+    if (a < 0xfea0) return this.oam[a - 0xfe00];
+    if (a < 0xff00) return 0xff;
+    if (a < 0xff80) return this.readIO(a);
+    if (a < 0xffff) return this.hram[a - 0xff80];
+    return this.ie;
+  }
+  write(a, v) {
+    v &= 0xff;
+    if (a < 0x8000) { this.mbcWrite(a, v); return; }
+    if (a < 0xa000) { this.vram[a - 0x8000] = v; this.vramDirty = true; return; }
+    if (a < 0xc000) {
+      if (!this.ramEnabled || this.mbc === 0) return;
+      if (this.mbc === 3 && this.ramBank > 3) return;
+      const bank = (this.mbc === 1 && !this.mbc1Mode) ? 0 : this.ramBank;
+      this.ram[((bank << 13) + (a - 0xa000)) % this.ram.length] = v; this.ramDirty = true; return;
+    }
+    if (a < 0xe000) { this.wram[a - 0xc000] = v; return; }
+    if (a < 0xfe00) { this.wram[a - 0xe000] = v; return; }
+    if (a < 0xfea0) { this.oam[a - 0xfe00] = v; return; }
+    if (a < 0xff00) return;
+    if (a < 0xff80) { this.writeIO(a, v); return; }
+    if (a < 0xffff) { this.hram[a - 0xff80] = v; return; }
+    this.ie = v;
+  }
+  mbcWrite(a, v) {
+    if (this.mbc === 0) return;
+    if (a < 0x2000) { this.ramEnabled = (v & 0x0f) === 0x0a; return; }
+    if (this.mbc === 1) {
+      if (a < 0x4000) { let b = v & 0x1f; if (b === 0) b = 1; this.romBank = (this.romBank & 0x60) | b; }
+      else if (a < 0x6000) { this.ramBank = v & 3; this.romBank = (this.romBank & 0x1f) | ((v & 3) << 5); }
+      else this.mbc1Mode = v & 1;
+    } else if (this.mbc === 3) {
+      if (a < 0x4000) { this.romBank = (v & 0x7f) || 1; }
+      else if (a < 0x6000) this.ramBank = v & 0x0f;
+    } else if (this.mbc === 5) {
+      if (a < 0x3000) this.romBank = (this.romBank & 0x100) | v;
+      else if (a < 0x4000) this.romBank = (this.romBank & 0xff) | ((v & 1) << 8);
+      else if (a < 0x6000) this.ramBank = v & 0x0f;
+    }
+  }
+  readIO(a) {
+    const r = a & 0x7f;
+    if (r === 0x00) {
+      const sel = this.io[0] & 0x30; let lo = 0x0f;
+      if (!(sel & 0x10)) lo &= ~((this.keys >> 4) & 0x0f) & 0x0f;
+      if (!(sel & 0x20)) lo &= ~(this.keys & 0x0f) & 0x0f;
+      if (sel === 0x30 && this.sgbEnabled && this.sgb.players > 1) lo = this.sgb.joyId();
+      return 0xc0 | sel | lo;
+    }
+    if (r === 0x04) return (this.divCounter >> 8) & 0xff;
+    if (r === 0x0f) return this.io[0x0f] | 0xe0;
+    if (r >= 0x10 && r < 0x40) return this.apu.read(a);
+    if (r === 0x41) return this.io[0x41] | 0x80;
+    if (r === 0x44) return this.ly;
+    return this.io[r];
+  }
+  writeIO(a, v) {
+    const r = a & 0x7f;
+    switch (r) {
+      case 0x00: this.io[0] = v & 0x30; if (this.sgbEnabled) this.sgb.write(v); return;
+      case 0x02: this.io[2] = v; if ((v & 0x81) === 0x81) this.serialCycles = 4096; return;
+      case 0x04: this.divCounter = 0; return;
+      case 0x0f: this.io[0x0f] = v & 0x1f; return;
+      case 0x40: {
+        const was = this.io[0x40] & 0x80; this.io[0x40] = v;
+        if (was && !(v & 0x80)) { this.ly = 0; this.lineCycles = 0; this.io[0x41] &= 0xfc; this.winLine = 0; }
+        return; }
+      case 0x41: this.io[0x41] = (this.io[0x41] & 0x07) | (v & 0x78); return;
+      case 0x44: return;
+      case 0x46: { const src = v << 8; for (let i = 0; i < 0xa0; i++) this.oam[i] = this.read(src + i); return; }
+    }
+    if (r >= 0x10 && r < 0x40) { this.apu.write(a, v); return; }
+    this.io[r] = v;
+  }
+  // ---------- Zeitgeber / Grafik ----------
+  tick(cyc) {
+    // Timer
+    const oldDiv = this.divCounter;
+    this.divCounter = (this.divCounter + cyc) & 0xffff;
+    const tac = this.io[0x07];
+    if (tac & 4) {
+      const bit = [512, 8, 32, 128][tac & 3];
+      // Anzahl fallender Flanken des gewählten Bits
+      const per = bit * 2;
+      let n = Math.floor((oldDiv + cyc) / per) - Math.floor(oldDiv / per);
+      while (n-- > 0) {
+        let t = this.io[0x05] + 1;
+        if (t > 0xff) { t = this.io[0x06]; this.io[0x0f] |= 4; }
+        this.io[0x05] = t;
+      }
+    }
+    if (this.serialCycles > 0) { this.serialCycles -= cyc; if (this.serialCycles <= 0) { this.io[1] = 0xff; this.io[2] &= 0x7f; this.io[0x0f] |= 8; } }
+    this.apu.step(cyc);
+    // PPU
+    if (!(this.io[0x40] & 0x80)) { this.lineCycles += cyc; if (this.lineCycles >= 70224) { this.lineCycles -= 70224; this.frameDone = true; } return; }
+    this.lineCycles += cyc;
+    const stat = this.io[0x41];
+    let mode;
+    if (this.ly >= 144) mode = 1;
+    else if (this.lineCycles < 80) mode = 2;
+    else if (this.lineCycles < 252) mode = 3;
+    else mode = 0;
+    const oldMode = stat & 3;
+    if (mode !== oldMode) {
+      if (mode === 0 && this.ly < 144) this.renderLine(this.ly);
+      this.io[0x41] = (stat & 0xfc) | mode;
+    }
+    if (this.lineCycles >= 456) {
+      this.lineCycles -= 456;
+      this.ly++;
+      if (this.ly === 144) { this.io[0x0f] |= 1; this.frameDone = true; this.io[0x41] = (this.io[0x41] & 0xfc) | 1; }
+      if (this.ly > 153) { this.ly = 0; this.winLine = 0; this.io[0x41] = (this.io[0x41] & 0xfc) | 2; }
+    }
+    // STAT-Interrupt (Flankenerkennung)
+    const s = this.io[0x41]; const m = s & 3;
+    const coin = this.ly === this.io[0x45];
+    this.io[0x41] = (s & ~4) | (coin ? 4 : 0);
+    const line = ((s & 0x40) && coin) || ((s & 0x08) && m === 0) || ((s & 0x10) && m === 1) || ((s & 0x20) && m === 2);
+    if (line && !this.statLine) this.io[0x0f] |= 2;
+    this.statLine = line;
+  }
+  renderLine(y) {
+    const lcdc = this.io[0x40], vram = this.vram, fb = this.fb, o = y * 160;
+    const bgp = this.io[0x47];
+    const raw = this._raw || (this._raw = new Uint8Array(160));
+    if (lcdc & 1) {
+      const mapBase = (lcdc & 0x08) ? 0x1c00 : 0x1800;
+      const scy = this.io[0x42], scx = this.io[0x43];
+      const yy = (y + scy) & 0xff, row = (yy >> 3) * 32, py = (yy & 7) * 2;
+      for (let x = 0; x < 160; x++) {
+        const xx = (x + scx) & 0xff;
+        const t = vram[mapBase + row + (xx >> 3)];
+        const addr = ((lcdc & 0x10) ? t * 16 : 0x1000 + ((t << 24) >> 24) * 16) + py;
+        const bit = 7 - (xx & 7);
+        const c = ((vram[addr] >> bit) & 1) | (((vram[addr + 1] >> bit) & 1) << 1);
+        raw[x] = c; fb[o + x] = (bgp >> (c * 2)) & 3;
+      }
+      const wy = this.io[0x4a], wx = this.io[0x4b] - 7;
+      if ((lcdc & 0x20) && y >= wy && wx < 160) {
+        const wmap = (lcdc & 0x40) ? 0x1c00 : 0x1800;
+        const wl = this.winLine, wrow = (wl >> 3) * 32, wpy = (wl & 7) * 2;
+        for (let x = Math.max(0, wx); x < 160; x++) {
+          const xx = x - wx;
+          const t = vram[wmap + wrow + (xx >> 3)];
+          const addr = ((lcdc & 0x10) ? t * 16 : 0x1000 + ((t << 24) >> 24) * 16) + wpy;
+          const bit = 7 - (xx & 7);
+          const c = ((vram[addr] >> bit) & 1) | (((vram[addr + 1] >> bit) & 1) << 1);
+          raw[x] = c; fb[o + x] = (bgp >> (c * 2)) & 3;
+        }
+        this.winLine++;
+      }
+    } else { for (let x = 0; x < 160; x++) { raw[x] = 0; fb[o + x] = bgp & 3; } }
+    if (lcdc & 2) {
+      const h = (lcdc & 4) ? 16 : 8; const oam = this.oam;
+      const list = [];
+      for (let i = 0; i < 40 && list.length < 10; i++) { const sy = oam[i * 4] - 16; if (y >= sy && y < sy + h) list.push(i); }
+      list.sort((p, q) => (oam[p * 4 + 1] - oam[q * 4 + 1]) || (p - q));
+      for (let k = list.length - 1; k >= 0; k--) {
+        const i = list[k]; const sy = oam[i * 4] - 16, sx = oam[i * 4 + 1] - 8; let t = oam[i * 4 + 2]; const fl = oam[i * 4 + 3];
+        let ly = y - sy; if (fl & 0x40) ly = h - 1 - ly;
+        if (h === 16) t &= 0xfe;
+        const addr = t * 16 + ly * 2; const pal = (fl & 0x10) ? this.io[0x49] : this.io[0x48];
+        for (let px = 0; px < 8; px++) {
+          const x = sx + px; if (x < 0 || x >= 160) continue;
+          const bit = (fl & 0x20) ? px : 7 - px;
+          const c = ((vram[addr] >> bit) & 1) | (((vram[addr + 1] >> bit) & 1) << 1);
+          if (!c) continue;
+          if ((fl & 0x80) && raw[x] !== 0) continue;
+          fb[o + x] = (pal >> (c * 2)) & 3;
+        }
+      }
+    }
+  }
+  // ---------- CPU ----------
+  get af() { return (this.a << 8) | this.f; }
+  rr(i) { switch (i) { case 0: return this.b; case 1: return this.c; case 2: return this.d; case 3: return this.e; case 4: return this.h; case 5: return this.l; case 6: return this.read((this.h << 8) | this.l); default: return this.a; } }
+  wr(i, v) { v &= 0xff; switch (i) { case 0: this.b = v; break; case 1: this.c = v; break; case 2: this.d = v; break; case 3: this.e = v; break; case 4: this.h = v; break; case 5: this.l = v; break; case 6: this.write((this.h << 8) | this.l, v); break; default: this.a = v; } }
+  imm8() { const v = this.read(this.pc); this.pc = (this.pc + 1) & 0xffff; return v; }
+  imm16() { const lo = this.imm8(); return lo | (this.imm8() << 8); }
+  push(v) { this.sp = (this.sp - 1) & 0xffff; this.write(this.sp, v >> 8); this.sp = (this.sp - 1) & 0xffff; this.write(this.sp, v & 0xff); }
+  pop() { const lo = this.read(this.sp); this.sp = (this.sp + 1) & 0xffff; const hi = this.read(this.sp); this.sp = (this.sp + 1) & 0xffff; return (hi << 8) | lo; }
+  getRP(i) { switch (i) { case 0: return (this.b << 8) | this.c; case 1: return (this.d << 8) | this.e; case 2: return (this.h << 8) | this.l; default: return this.sp; } }
+  setRP(i, v) { v &= 0xffff; switch (i) { case 0: this.b = v >> 8; this.c = v & 0xff; break; case 1: this.d = v >> 8; this.e = v & 0xff; break; case 2: this.h = v >> 8; this.l = v & 0xff; break; default: this.sp = v; } }
+  cond(i) { const f = this.f; switch (i) { case 0: return !(f & 0x80); case 1: return !!(f & 0x80); case 2: return !(f & 0x10); default: return !!(f & 0x10); } }
+  alu(op, v) {
+    const a = this.a; let r, f = 0;
+    switch (op) {
+      case 0: r = a + v; f = ((r & 0xff) ? 0 : 0x80) | (((a & 15) + (v & 15)) > 15 ? 0x20 : 0) | (r > 255 ? 0x10 : 0); this.a = r & 0xff; break;
+      case 1: { const c = (this.f >> 4) & 1; r = a + v + c; f = ((r & 0xff) ? 0 : 0x80) | (((a & 15) + (v & 15) + c) > 15 ? 0x20 : 0) | (r > 255 ? 0x10 : 0); this.a = r & 0xff; break; }
+      case 2: r = a - v; f = 0x40 | ((r & 0xff) ? 0 : 0x80) | ((a & 15) < (v & 15) ? 0x20 : 0) | (r < 0 ? 0x10 : 0); this.a = r & 0xff; break;
+      case 3: { const c = (this.f >> 4) & 1; r = a - v - c; f = 0x40 | ((r & 0xff) ? 0 : 0x80) | (((a & 15) - (v & 15) - c) < 0 ? 0x20 : 0) | (r < 0 ? 0x10 : 0); this.a = r & 0xff; break; }
+      case 4: this.a = a & v; f = (this.a ? 0 : 0x80) | 0x20; break;
+      case 5: this.a = a ^ v; f = this.a ? 0 : 0x80; break;
+      case 6: this.a = a | v; f = this.a ? 0 : 0x80; break;
+      case 7: r = a - v; f = 0x40 | ((r & 0xff) ? 0 : 0x80) | ((a & 15) < (v & 15) ? 0x20 : 0) | (r < 0 ? 0x10 : 0); break;
+    }
+    this.f = f;
+  }
+  cb() {
+    const op = this.imm8(); const reg = op & 7; const x = op >> 6, y = (op >> 3) & 7;
+    let v = this.rr(reg);
+    const cyc = reg === 6 ? (x === 1 ? 12 : 16) : 8;
+    if (x === 1) { this.f = (this.f & 0x10) | 0x20 | ((v >> y) & 1 ? 0 : 0x80); return cyc; }
+    if (x === 2) { this.wr(reg, v & ~(1 << y)); return cyc; }
+    if (x === 3) { this.wr(reg, v | (1 << y)); return cyc; }
+    let c = 0; const cf = (this.f >> 4) & 1;
+    switch (y) {
+      case 0: c = v >> 7; v = ((v << 1) | c) & 0xff; break;
+      case 1: c = v & 1; v = (v >> 1) | (c << 7); break;
+      case 2: c = v >> 7; v = ((v << 1) | cf) & 0xff; break;
+      case 3: c = v & 1; v = (v >> 1) | (cf << 7); break;
+      case 4: c = v >> 7; v = (v << 1) & 0xff; break;
+      case 5: c = v & 1; v = (v >> 1) | (v & 0x80); break;
+      case 6: v = ((v << 4) | (v >> 4)) & 0xff; c = 0; break;
+      case 7: c = v & 1; v = v >> 1; break;
+    }
+    this.wr(reg, v); this.f = (v ? 0 : 0x80) | (c ? 0x10 : 0);
+    return cyc;
+  }
+  step() {
+    // Interrupts
+    const pend = this.ie & this.io[0x0f] & 0x1f;
+    if (pend) {
+      this.halted = false;
+      if (this.ime) {
+        this.ime = false;
+        let n = 0; while (!((pend >> n) & 1)) n++;
+        this.io[0x0f] &= ~(1 << n);
+        this.push(this.pc); this.pc = 0x40 + n * 8;
+        this.tick(20); return 20;
+      }
+    }
+    if (this.halted) { this.tick(4); return 4; }
+    if (this.imeDelay) { this.imeDelay--; if (!this.imeDelay) this.ime = true; }
+    const cyc = this.exec(this.imm8());
+    this.tick(cyc);
+    return cyc;
+  }
+  exec(op) {
+    if (op >= 0x40 && op < 0x80) {
+      if (op === 0x76) { this.halted = true; return 4; }
+      const d = (op >> 3) & 7, s = op & 7; this.wr(d, this.rr(s));
+      return (d === 6 || s === 6) ? 8 : 4;
+    }
+    if (op >= 0x80 && op < 0xc0) { const s = op & 7; this.alu((op >> 3) & 7, this.rr(s)); return s === 6 ? 8 : 4; }
+    let t, v;
+    switch (op) {
+      case 0x00: return 4;
+      case 0x01: case 0x11: case 0x21: case 0x31: this.setRP(op >> 4, this.imm16()); return 12;
+      case 0x02: this.write((this.b << 8) | this.c, this.a); return 8;
+      case 0x12: this.write((this.d << 8) | this.e, this.a); return 8;
+      case 0x22: t = (this.h << 8) | this.l; this.write(t, this.a); this.setRP(2, t + 1); return 8;
+      case 0x32: t = (this.h << 8) | this.l; this.write(t, this.a); this.setRP(2, t - 1); return 8;
+      case 0x0a: this.a = this.read((this.b << 8) | this.c); return 8;
+      case 0x1a: this.a = this.read((this.d << 8) | this.e); return 8;
+      case 0x2a: t = (this.h << 8) | this.l; this.a = this.read(t); this.setRP(2, t + 1); return 8;
+      case 0x3a: t = (this.h << 8) | this.l; this.a = this.read(t); this.setRP(2, t - 1); return 8;
+      case 0x03: case 0x13: case 0x23: case 0x33: this.setRP(op >> 4, this.getRP(op >> 4) + 1); return 8;
+      case 0x0b: case 0x1b: case 0x2b: case 0x3b: this.setRP(op >> 4, this.getRP(op >> 4) - 1); return 8;
+      case 0x09: case 0x19: case 0x29: case 0x39: {
+        const hl = this.getRP(2), r = this.getRP(op >> 4), s = hl + r;
+        this.f = (this.f & 0x80) | (((hl & 0xfff) + (r & 0xfff)) > 0xfff ? 0x20 : 0) | (s > 0xffff ? 0x10 : 0);
+        this.setRP(2, s); return 8; }
+      case 0x04: case 0x0c: case 0x14: case 0x1c: case 0x24: case 0x2c: case 0x34: case 0x3c: {
+        const r = op >> 3; v = this.rr(r); const n = (v + 1) & 0xff; this.wr(r, n);
+        this.f = (this.f & 0x10) | (n ? 0 : 0x80) | ((v & 15) === 15 ? 0x20 : 0); return r === 6 ? 12 : 4; }
+      case 0x05: case 0x0d: case 0x15: case 0x1d: case 0x25: case 0x2d: case 0x35: case 0x3d: {
+        const r = op >> 3; v = this.rr(r); const n = (v - 1) & 0xff; this.wr(r, n);
+        this.f = (this.f & 0x10) | 0x40 | (n ? 0 : 0x80) | ((v & 15) === 0 ? 0x20 : 0); return r === 6 ? 12 : 4; }
+      case 0x06: case 0x0e: case 0x16: case 0x1e: case 0x26: case 0x2e: case 0x36: case 0x3e: { const r = op >> 3; this.wr(r, this.imm8()); return r === 6 ? 12 : 8; }
+      case 0x07: { const c = this.a >> 7; this.a = ((this.a << 1) | c) & 0xff; this.f = c ? 0x10 : 0; return 4; }
+      case 0x0f: { const c = this.a & 1; this.a = (this.a >> 1) | (c << 7); this.f = c ? 0x10 : 0; return 4; }
+      case 0x17: { const c = this.a >> 7; this.a = ((this.a << 1) | ((this.f >> 4) & 1)) & 0xff; this.f = c ? 0x10 : 0; return 4; }
+      case 0x1f: { const c = this.a & 1; this.a = (this.a >> 1) | (((this.f >> 4) & 1) << 7); this.f = c ? 0x10 : 0; return 4; }
+      case 0x08: t = this.imm16(); this.write(t, this.sp & 0xff); this.write((t + 1) & 0xffff, this.sp >> 8); return 20;
+      case 0x10: this.imm8(); return 4;
+      case 0x18: t = (this.imm8() << 24) >> 24; this.pc = (this.pc + t) & 0xffff; return 12;
+      case 0x20: case 0x28: case 0x30: case 0x38: t = (this.imm8() << 24) >> 24; if (this.cond((op >> 3) & 3)) { this.pc = (this.pc + t) & 0xffff; return 12; } return 8;
+      case 0x27: {
+        let a = this.a, f = this.f, corr = 0, c = 0;
+        if ((f & 0x20) || (!(f & 0x40) && (a & 15) > 9)) corr |= 0x06;
+        if ((f & 0x10) || (!(f & 0x40) && a > 0x99)) { corr |= 0x60; c = 0x10; }
+        a = (f & 0x40) ? a - corr : a + corr; a &= 0xff;
+        this.a = a; this.f = (a ? 0 : 0x80) | (f & 0x40) | c; return 4; }
+      case 0x2f: this.a ^= 0xff; this.f |= 0x60; return 4;
+      case 0x37: this.f = (this.f & 0x80) | 0x10; return 4;
+      case 0x3f: this.f = (this.f & 0x80) | ((this.f & 0x10) ^ 0x10); return 4;
+      case 0xc0: case 0xc8: case 0xd0: case 0xd8: if (this.cond((op >> 3) & 3)) { this.pc = this.pop(); return 20; } return 8;
+      case 0xc9: this.pc = this.pop(); return 16;
+      case 0xd9: this.pc = this.pop(); this.ime = true; return 16;
+      case 0xc1: case 0xd1: case 0xe1: this.setRP((op >> 4) - 0xc, this.pop()); return 12;
+      case 0xf1: t = this.pop(); this.a = t >> 8; this.f = t & 0xf0; return 12;
+      case 0xc5: case 0xd5: case 0xe5: this.push(this.getRP((op >> 4) - 0xc)); return 16;
+      case 0xf5: this.push((this.a << 8) | this.f); return 16;
+      case 0xc2: case 0xca: case 0xd2: case 0xda: t = this.imm16(); if (this.cond((op >> 3) & 3)) { this.pc = t; return 16; } return 12;
+      case 0xc3: this.pc = this.imm16(); return 16;
+      case 0xe9: this.pc = (this.h << 8) | this.l; return 4;
+      case 0xc4: case 0xcc: case 0xd4: case 0xdc: t = this.imm16(); if (this.cond((op >> 3) & 3)) { this.push(this.pc); this.pc = t; return 24; } return 12;
+      case 0xcd: t = this.imm16(); this.push(this.pc); this.pc = t; return 24;
+      case 0xc6: case 0xce: case 0xd6: case 0xde: case 0xe6: case 0xee: case 0xf6: case 0xfe: this.alu((op >> 3) & 7, this.imm8()); return 8;
+      case 0xc7: case 0xcf: case 0xd7: case 0xdf: case 0xe7: case 0xef: case 0xf7: case 0xff: this.push(this.pc); this.pc = op & 0x38; return 16;
+      case 0xcb: return this.cb();
+      case 0xe0: this.write(0xff00 | this.imm8(), this.a); return 12;
+      case 0xf0: this.a = this.read(0xff00 | this.imm8()); return 12;
+      case 0xe2: this.write(0xff00 | this.c, this.a); return 8;
+      case 0xf2: this.a = this.read(0xff00 | this.c); return 8;
+      case 0xea: this.write(this.imm16(), this.a); return 16;
+      case 0xfa: this.a = this.read(this.imm16()); return 16;
+      case 0xe8: case 0xf8: {
+        const e = (this.imm8() << 24) >> 24, sp = this.sp, r = (sp + e) & 0xffff;
+        this.f = (((sp & 15) + (e & 15)) > 15 ? 0x20 : 0) | (((sp & 0xff) + (e & 0xff)) > 0xff ? 0x10 : 0);
+        if (op === 0xe8) { this.sp = r; return 16; } this.setRP(2, r); return 12; }
+      case 0xf9: this.sp = (this.h << 8) | this.l; return 8;
+      case 0xf3: this.ime = false; this.imeDelay = 0; return 4;
+      case 0xfb: this.imeDelay = 2; return 4;
+      default: return 4; // illegale Opcodes
+    }
+  }
+  runFrame() {
+    this.frameDone = false;
+    let guard = 0;
+    while (!this.frameDone && guard < 200000) { this.step(); guard++; }
+    if (this.sgbEnabled) this.sgb.frame();
+    this.frames++;
+  }
+  setKey(bit, down) {
+    const old = this.keys;
+    if (down) this.keys |= 1 << bit; else this.keys &= ~(1 << bit);
+    if (down && !(old & (1 << bit))) this.io[0x0f] |= 0x10;
+  }
+  saveState() {
+    const ser = (obj, skip) => {
+      const o = {};
+      for (const k of Object.keys(obj)) {
+        if (skip.includes(k)) continue;
+        const v = obj[k];
+        if (v instanceof Uint8Array || v instanceof Uint16Array || v instanceof Float32Array) o[k] = { t: v.constructor.name, d: Array.from(v) };
+        else if (typeof v === 'number' || typeof v === 'boolean') o[k] = v;
+        else if (Array.isArray(v) && k === 'ch') o[k] = v.map(c => Object.assign({}, c));
+        else if (v === null || (typeof v === 'object' && k === 'pending')) o[k] = v;
+      }
+      return o;
+    };
+    return JSON.stringify({ v: 1, gb: ser(this, ['rom', 'fb', '_raw', 'sgb', 'apu', 'keys']), sgb: ser(this.sgb, ['gb', 'cmdBuf', 'packet']), apu: ser(this.apu, ['buf', 'wpos', 'rpos', 'sampleRate', 'cyclesPerSample', 'enabled', 'sampleAcc']) });
+  }
+  loadState(json) {
+    const s = typeof json === 'string' ? JSON.parse(json) : json;
+    const de = (obj, o) => {
+      for (const k of Object.keys(o)) {
+        const v = o[k];
+        if (v && v.t) { if (obj[k] && obj[k].length === v.d.length) obj[k].set(v.d); else obj[k] = new ({ Uint8Array, Uint16Array, Float32Array }[v.t])(v.d); }
+        else if (k === 'ch') obj.ch = v.map(c => Object.assign({}, c));
+        else obj[k] = v;
+      }
+    };
+    de(this, s.gb); de(this.sgb, s.sgb); de(this.apu, s.apu);
+    this.sgb.cmdBuf = []; this.vramDirty = true; this.sgb.palVersion++;
+  }
+  // RGB-Farben einer SGB-Palette als [r,g,b] 0..255
+  static rgb555(c) { return [((c & 31) * 255 / 31) | 0, (((c >> 5) & 31) * 255 / 31) | 0, (((c >> 10) & 31) * 255 / 31) | 0]; }
+}
+
+global.GB = GB;
+if (typeof module !== 'undefined') module.exports = { GB };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Liest die Spielwelt (Gen-1-Engine, deutsche Rote/Blaue Edition) aus dem Emulator-Speicher
+(function (global) {
+'use strict';
+const ADDR = {
+  map: 0xd363, y: 0xd366, x: 0xd367, tileset: 0xd36c, h: 0xd36d, w: 0xd36e,
+  tsBank: 0xd530, blocksPtr: 0xd531, collPtr: 0xd535, talk: 0xd537, grass: 0xd53a,
+  overworld: 0xc6e8, tileMap: 0xc3a0, battle: 0xd05c, walk: 0xcfca, facing: 0xc109,
+};
+const LEDGES = [0x37, 0x36, 0x27, 0x0d, 0x1d];
+
+function rd(gb, a) { return gb.read(a); }
+function rd16(gb, a) { return gb.read(a) | (gb.read(a + 1) << 8); }
+
+function readHeader(gb) {
+  return { map: rd(gb, ADDR.map), x: rd(gb, ADDR.x), y: rd(gb, ADDR.y), ts: rd(gb, ADDR.tileset), w: rd(gb, ADDR.w), h: rd(gb, ADDR.h) };
+}
+function headerValid(h) { return h.w > 0 && h.h > 0 && h.w <= 45 && h.h <= 45 && (h.w + 6) * (h.h + 6) <= 1300 && h.ts < 0x18 && h.x < h.w * 2 + 2 && h.y < h.h * 2 + 2; }
+
+// Baut ein Zellraster (1 Zelle = 16x16 px = 2x2 Kacheln) inklusive Rand
+function readWorld(gb, ring) {
+  const hd = readHeader(gb);
+  if (!headerValid(hd)) return null;
+  ring = ring || 0;
+  const bw = hd.w + 6, bh = hd.h + 6;
+  const bank = rd(gb, ADDR.tsBank), bptr = rd16(gb, ADDR.blocksPtr), cptr = rd16(gb, ADDR.collPtr);
+  const rom = gb.rom;
+  const blockTiles = (b) => {
+    const base = bptr < 0x4000 ? bptr + b * 16 : bank * 0x4000 + (bptr - 0x4000) + b * 16;
+    return rom.subarray(base, base + 16);
+  };
+  const coll = new Set();
+  for (let i = 0; i < 256; i++) { const v = gb.read(cptr + i); if (v === 0xff) break; coll.add(v); }
+  const talk = [rd(gb, ADDR.talk), rd(gb, ADDR.talk + 1), rd(gb, ADDR.talk + 2)].filter(v => v !== 0xff);
+  const grass = rd(gb, ADDR.grass);
+  const bgBlock = gb.read(ADDR.overworld);
+  const W = (bw + ring * 2) * 2, H = (bh + ring * 2) * 2; // Zellen
+  const tiles = new Uint8Array(W * 2 * H * 2);
+  let hash = 0;
+  for (let by = 0; by < bh + ring * 2; by++) for (let bx = 0; bx < bw + ring * 2; bx++) {
+    const ix = bx - ring, iy = by - ring;
+    const inside = ix >= 0 && iy >= 0 && ix < bw && iy < bh;
+    const b = inside ? gb.read(ADDR.overworld + iy * bw + ix) : bgBlock;
+    if (inside) hash = (hash * 31 + b) | 0;
+    const t = blockTiles(b);
+    for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++) tiles[(by * 4 + ty) * (W * 2) + bx * 4 + tx] = t[ty * 4 + tx];
+  }
+  // Zelltypen
+  const N = W * H, kind = new Uint8Array(N); // 0 Boden, 1 Wand, 2 Gras, 3 Wasser, 4 Kante, 5 Tresen
+  const tileAt = (cx, cy, sx, sy) => tiles[(cy * 2 + sy) * (W * 2) + cx * 2 + sx];
+  for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
+    const t = tileAt(cx, cy, 0, 1); let k;
+    if (coll.has(t)) k = (t === grass && grass !== 0xff) ? 2 : 0;
+    else if (hd.ts === 0 && t === 0x14) k = 3;
+    else if (hd.ts === 0 && LEDGES.includes(t)) k = 4;
+    else if (talk.includes(t)) k = 5;
+    else k = 1;
+    kind[cy * W + cx] = k;
+  }
+  // Wandhöhen über Zusammenhangskomponenten
+  const height = new Float32Array(N);
+  const comp = new Int32Array(N).fill(-1);
+  const outdoor = hd.ts === 0;
+  for (let i = 0; i < N; i++) {
+    if (kind[i] !== 1 || comp[i] >= 0) continue;
+    const stack = [i]; comp[i] = i; const cells = [];
+    let minx = 1e9, maxx = -1, miny = 1e9, maxy = -1, touches = false;
+    while (stack.length) {
+      const c = stack.pop(); cells.push(c);
+      const x = c % W, y = (c / W) | 0;
+      minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y);
+      if (x <= ring * 2 + 6 || y <= ring * 2 + 6 || x >= W - ring * 2 - 7 || y >= H - ring * 2 - 7) touches = true;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const n = ny * W + nx; if (kind[n] === 1 && comp[n] < 0) { comp[n] = i; stack.push(n); }
+      }
+    }
+    const thin = Math.min(maxx - minx, maxy - miny) === 0 || cells.length <= 2;
+    const hgt = (thin && !touches) ? (outdoor ? 0.75 : 0.7) : (outdoor ? 1.9 : 1.75);
+    for (const c of cells) height[c] = hgt;
+  }
+  for (let i = 0; i < N; i++) {
+    const k = kind[i];
+    if (k === 2) height[i] = 0.42; else if (k === 3) height[i] = -0.18; else if (k === 4) height[i] = 0.3; else if (k === 5) height[i] = 0.62;
+  }
+  return { hd, W, H, ring, tiles, kind, height, hash, bank, bptr, coll, grass,
+    // Zelle der Spielfigur im Raster
+    playerCell: () => ({ x: hd.x + 6 + ring * 2, y: hd.y + 6 + ring * 2 }) };
+}
+
+function mapHash(gb) {
+  const hd = readHeader(gb); if (!headerValid(hd)) return -1;
+  let h = hd.map * 7 + hd.ts * 131 + hd.w * 977 + hd.h * 7919;
+  const n = (hd.w + 6) * (hd.h + 6);
+  for (let i = 0; i < n; i++) h = (h * 31 + gb.read(ADDR.overworld + i)) | 0;
+  return h;
+}
+
+// Vergleicht den Bildschirmpuffer mit dem erwarteten Kartenausschnitt.
+// Liefert Anteil abweichender Kacheln und deren Rahmen (in Kacheln).
+function screenDiff(gb, world) {
+  const p = world.playerCell(); const W2 = world.W * 2;
+  let diff = 0, x0 = 20, y0 = 18, x1 = -1, y1 = -1;
+  for (let ty = 0; ty < 18; ty++) for (let tx = 0; tx < 20; tx++) {
+    const cx = p.x - 4 + (tx >> 1), cy = p.y - 4 + (ty >> 1);
+    let exp = -1;
+    if (cx >= 0 && cy >= 0 && cx < world.W && cy < world.H) exp = world.tiles[(cy * 2 + (ty & 1)) * W2 + cx * 2 + (tx & 1)];
+    const got = gb.read(ADDR.tileMap + ty * 20 + tx);
+    if (exp >= 0 && got !== exp) { diff++; if (tx < x0) x0 = tx; if (ty < y0) y0 = ty; if (tx > x1) x1 = tx; if (ty > y1) y1 = ty; }
+  }
+  return { frac: diff / 360, box: x1 >= 0 ? [x0, y0, x1, y1] : null };
+}
+
+const API = { ADDR, readHeader, headerValid, readWorld, mapHash, screenDiff };
+global.GBWorld = API;
+if (typeof module !== 'undefined') module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+{
+const $ = id => document.getElementById(id);
+const S = 1.6;              // Meter pro Spielfeld (16x16 Pixel)
+const FRAME = 1 / 59.7275;
+const GW = window.GBWorld;
+
+// ---------- Zustand ----------
+let gb = null, romKey = '', audio = null, sound = true;
+let world = null, worldMeshes = [], worldHash = 0, pendingHash = null;
+let mode = 'screen', candMode = 'screen', candCount = 0, dialogBox = null;
+let override = 'auto';             // auto | screen
+let view = 'ego';                  // ego | schulter | diorama
+let turnMode = 'smooth';           // smooth | snap | off
+let fine = { x: 0, y: 0 }, prevFine = { x: 0, y: 0 }, lastScroll = null, lastHdr = null, still = 0;
+let yaw = 0, yawTarget = 0, manualYaw = 0;
+let acc = 0, lastT = 0, turbo = false;
+let xrMode = null;
+const oamSnap = new Uint8Array(160);
+
+// ---------- Speicher (IndexedDB, mit Rückfall) ----------
+const idb = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { try { const r = indexedDB.open('taschenwelt', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+  const tx = async (m, f) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('kv', m); const r = f(t.objectStore('kv')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
+  return {
+    get: k => tx('readonly', s => s.get(k)).catch(() => { try { const v = localStorage.getItem('tw:' + k); return v ? JSON.parse(v) : undefined; } catch (e) { return undefined; } }),
+    set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => { try { localStorage.setItem('tw:' + k, JSON.stringify(Array.isArray(v) || v instanceof Uint8Array ? Array.from(v) : v)); } catch (e) {} }),
+  };
+})();
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1800);
+  vrToast(msg);
+}
+
+// ---------- three.js Grundgerüst ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFoveation(0.5);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 600);
+camera.rotation.order = 'YXZ';
+const dolly = new THREE.Group(); dolly.add(camera); scene.add(dolly);
+camera.position.set(0, 1.6, 0);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+// Himmel
+const skyU = { top: { value: new THREE.Color('#4f9dff') }, bot: { value: new THREE.Color('#dff2ff') }, sun: { value: new THREE.Vector3(0.4, 0.5, -0.6).normalize() }, sunAmt: { value: 1 } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
+  uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform vec3 top,bot,sun;uniform float sunAmt;varying vec3 vD;void main(){vec3 d=normalize(vD);float h=clamp(d.y*1.5+.12,0.,1.);vec3 c=mix(bot,top,pow(h,.75));float s=max(dot(d,sun),0.);c+=sunAmt*(pow(s,500.)*1.5+pow(s,10.)*.16)*vec3(1.,.95,.8);gl_FragColor=vec4(c,1.);}'
+}));
+sky.renderOrder = -10; scene.add(sky);
+scene.fog = new THREE.Fog('#dff2ff', 14, 70);
+
+// Lichter und Welt
+const worldRoot = new THREE.Group(); scene.add(worldRoot);
+const hemi = new THREE.HemisphereLight('#ffffff', '#8a8f9a', 0.85); scene.add(hemi);
+const sunL = new THREE.DirectionalLight('#fff4dc', 0.55); sunL.position.set(-6, 10, -4); worldRoot.add(sunL); worldRoot.add(sunL.target);
+
+// Partikel für den Bildschirm-Modus
+const dust = (() => {
+  const g = new THREE.BufferGeometry(), n = 260, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const r = 4 + Math.random() * 14, a = Math.random() * 6.28; p[i * 3] = Math.cos(a) * r; p[i * 3 + 1] = Math.random() * 7 - 1; p[i * 3 + 2] = Math.sin(a) * r; }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ color: '#c9a640', size: 0.06, fog: false }));
+  m.visible = false; m.renderOrder = -5; scene.add(m); return m;
+})();
+
+// ---------- Kachel-Atlanten ----------
+const atlasCv = document.createElement('canvas'); atlasCv.width = atlasCv.height = 256;
+const atlasCtx = atlasCv.getContext('2d'); const atlasImg = atlasCtx.createImageData(256, 256);
+const atlasTex = new THREE.CanvasTexture(atlasCv);
+atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.LinearMipmapLinearFilter; atlasTex.colorSpace = THREE.SRGBColorSpace;
+atlasTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const sprCv = document.createElement('canvas'); sprCv.width = 256; sprCv.height = 128;
+const sprCtx = sprCv.getContext('2d'); const sprImg = sprCtx.createImageData(256, 128);
+const sprTex = new THREE.CanvasTexture(sprCv);
+sprTex.magFilter = sprTex.minFilter = THREE.NearestFilter; sprTex.generateMipmaps = false; sprTex.colorSpace = THREE.SRGBColorSpace;
+
+const DEF_PAL = [0xf8f8e8, 0xa8c890, 0x588858, 0x203828].map(c => [(c >> 16) & 255, (c >> 8) & 255, c & 255]);
+function palRGB(p) { // 4 Farben [r,g,b] aus SGB-Palette p
+  if (!gb || !gb.sgb.active) return DEF_PAL;
+  const out = []; for (let i = 0; i < 4; i++) out.push(GB.rgb555(gb.sgb.pal[p * 4 + i])); return out;
+}
+function worldPal() { return gb ? gb.sgb.attr[9 * 20 + 10] : 0; }
+let atlasKey = '';
+function tilePix(addr, px, py) { const v = gb.vram; const bit = 7 - px; return ((v[addr + py * 2] >> bit) & 1) | (((v[addr + py * 2 + 1] >> bit) & 1) << 1); }
+function updateAtlases(force) {
+  const key = [gb.io[0x47], gb.io[0x48], gb.io[0x49], gb.sgb.palVersion, gb.io[0x40] & 0x10, worldPal()].join(',');
+  if (!force && !gb.tileDirty && key === atlasKey) return;
+  atlasKey = key; gb.tileDirty = false;
+  const pal = palRGB(worldPal()), lcdc = gb.io[0x40];
+  const shade = n => (n >> 0) & 3;
+  const bgp = gb.io[0x47], op0 = gb.io[0x48], op1 = gb.io[0x49];
+  const d = atlasImg.data;
+  for (let t = 0; t < 256; t++) {
+    const addr = (lcdc & 0x10) ? t * 16 : 0x1000 + ((t << 24) >> 24) * 16;
+    const ox = (t & 15) * 16, oy = (t >> 4) * 16;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const px = Math.min(7, Math.max(0, x - 4)), py = Math.min(7, Math.max(0, y - 4));
+      const c = pal[(bgp >> (tilePix(addr, px, py) * 2)) & 3];
+      const o = ((oy + y) * 256 + ox + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+    }
+  }
+  atlasCtx.putImageData(atlasImg, 0, 0); atlasTex.needsUpdate = true;
+  const s = sprImg.data;
+  for (let h = 0; h < 2; h++) { const obp = h ? op1 : op0;
+    for (let t = 0; t < 256; t++) { const addr = t * 16, ox = h * 128 + (t & 15) * 8, oy = (t >> 4) * 8;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const ci = tilePix(addr, x, y), o = ((oy + y) * 256 + ox + x) * 4;
+        if (!ci) { s[o + 3] = 0; continue; }
+        const c = pal[(obp >> (ci * 2)) & 3]; s[o] = c[0]; s[o + 1] = c[1]; s[o + 2] = c[2]; s[o + 3] = 255;
+      } } }
+  sprCtx.putImageData(sprImg, 0, 0); sprTex.needsUpdate = true;
+  // Himmel an die Palette anpassen
+  if (world && world.hd.ts === 0) { const l = pal[(bgp) & 3]; skyU.bot.value.setRGB(l[0] / 255 * .55 + .45 * .86, l[1] / 255 * .55 + .45 * .95, l[2] / 255 * .55 + .45 * 1, THREE.SRGBColorSpace); }
+}
+
+// ---------- Welt-Geometrie ----------
+const worldMat = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true });
+function buildWorld(w) {
+  for (const m of worldMeshes) { worldRoot.remove(m); m.geometry.dispose(); }
+  worldMeshes = [];
+  const P = [], U = [], N = [], C = [], I = [];
+  const W2 = w.W * 2;
+  const tileOf = (cx, cy, sx, sy) => w.tiles[(cy * 2 + sy) * W2 + cx * 2 + sx];
+  const H = (cx, cy) => (cx < 0 || cy < 0 || cx >= w.W || cy >= w.H) ? 0 : w.height[cy * w.W + cx];
+  function quad(a, b, c, d, n, t, sh) {
+    const base = P.length / 3; P.push(...a, ...b, ...c, ...d);
+    for (let i = 0; i < 4; i++) N.push(n[0], n[1], n[2]);
+    const sx = (t & 15) * 16 + 4, sy = (t >> 4) * 16 + 4, u0 = sx / 256, u1 = (sx + 8) / 256, v0 = 1 - sy / 256, v1 = 1 - (sy + 8) / 256;
+    U.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    for (let i = 0; i < 4; i++) C.push(sh[i], sh[i], sh[i]);
+    I.push(base, base + 3, base + 1, base + 1, base + 3, base + 2);
+  }
+  const ao = (px, pz, ht) => {
+    let n = 0; const seen = new Set();
+    for (const ox of [-0.25, 0.25]) for (const oz of [-0.25, 0.25]) {
+      const cx = Math.floor(px + ox), cz = Math.floor(pz + oz), k = cx + ',' + cz;
+      if (seen.has(k)) continue; seen.add(k);
+      if (H(cx, cz) > ht + 0.25) n++;
+    }
+    return 1 - 0.2 * Math.min(n, 2.5);
+  };
+  for (let cy = 0; cy < w.H; cy++) for (let cx = 0; cx < w.W; cx++) {
+    const h = w.height[cy * w.W + cx];
+    // Oberseite
+    for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
+      const x0 = cx + sx * 0.5, z0 = cy + sy * 0.5, x1 = x0 + 0.5, z1 = z0 + 0.5;
+      const sh = h <= 0.05 ? [ao(x0, z0, h), ao(x1, z0, h), ao(x1, z1, h), ao(x0, z1, h)] : [1, 1, 1, 1];
+      quad([x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1], [0, 1, 0], tileOf(cx, cy, sx, sy), sh);
+    }
+    // Seiten
+    const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+    for (const [dx, dz] of sides) {
+      const nh = H(cx + dx, cy + dz); if (h <= nh + 0.001) continue;
+      const span = h - nh, rows = Math.max(1, Math.round(span / 0.5));
+      for (let r = 0; r < rows; r++) {
+        const yb = nh + span * r / rows, yt = nh + span * (r + 1) / rows;
+        const trow = (rows - 1 - r) % 2 === 0 ? 1 : 0;
+        const shB = r === 0 ? 0.68 : 0.9, shT = 0.95;
+        for (let col = 0; col < 2; col++) {
+          const t = tileOf(cx, cy, col, trow);
+          const a0 = col * 0.5, a1 = a0 + 0.5;
+          let tl, tr, br, bl, n;
+          if (dz === 1) { const z = cy + 1; tl = [cx + a0, yt, z]; tr = [cx + a1, yt, z]; br = [cx + a1, yb, z]; bl = [cx + a0, yb, z]; n = [0, 0, 1]; }
+          else if (dz === -1) { const z = cy; tl = [cx + 1 - a0, yt, z]; tr = [cx + 1 - a1, yt, z]; br = [cx + 1 - a1, yb, z]; bl = [cx + 1 - a0, yb, z]; n = [0, 0, -1]; }
+          else if (dx === 1) { const x = cx + 1; tl = [x, yt, cy + 1 - a0]; tr = [x, yt, cy + 1 - a1]; br = [x, yb, cy + 1 - a1]; bl = [x, yb, cy + 1 - a0]; n = [1, 0, 0]; }
+          else { const x = cx; tl = [x, yt, cy + a0]; tr = [x, yt, cy + a1]; br = [x, yb, cy + a1]; bl = [x, yb, cy + a0]; n = [-1, 0, 0]; }
+          quad(tl, tr, br, bl, n, t, [shT, shT, shB, shB]);
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setIndex(I);
+  const mesh = new THREE.Mesh(g, worldMat); worldRoot.add(mesh); worldMeshes.push(mesh);
+  // Boden außerhalb
+  const pc = palRGB(worldPal())[1]; const out = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: w.hd.ts === 0 ? new THREE.Color().setRGB(pc[0] / 255, pc[1] / 255, pc[2] / 255, THREE.SRGBColorSpace) : new THREE.Color('#07070c') }));
+  out.rotation.x = -Math.PI / 2; out.position.set(w.W / 2, -0.25, w.H / 2); worldRoot.add(out); worldMeshes.push(out);
+  // Umgebung je nach Ort
+  const outdoor = w.hd.ts === 0;
+  if (outdoor) { skyU.top.value.set('#4f9dff'); skyU.sunAmt.value = 1; scene.fog.color.set('#d4ecff'); hemi.intensity = 0.85; sunL.intensity = 0.55; }
+  else { skyU.top.value.set('#06060c'); skyU.bot.value.set('#141320'); skyU.sunAmt.value = 0; scene.fog.color.set('#0b0b14'); hemi.intensity = 1.0; sunL.intensity = 0.3; }
+}
+
+// ---------- Figuren (Billboards) ----------
+const MAXQ = 40;
+const sprGeo = new THREE.BufferGeometry();
+const sprPos = new Float32Array(MAXQ * 12), sprUV = new Float32Array(MAXQ * 8), sprIdx = [];
+for (let i = 0; i < MAXQ; i++) { const b = i * 4; sprIdx.push(b, b + 3, b + 1, b + 1, b + 3, b + 2); }
+sprGeo.setAttribute('position', new THREE.BufferAttribute(sprPos, 3).setUsage(THREE.DynamicDrawUsage));
+sprGeo.setAttribute('uv', new THREE.BufferAttribute(sprUV, 2).setUsage(THREE.DynamicDrawUsage));
+sprGeo.setIndex(sprIdx);
+const sprMesh = new THREE.Mesh(sprGeo, new THREE.MeshBasicMaterial({ map: sprTex, alphaTest: 0.5, side: THREE.DoubleSide, color: '#f2f2f2' }));
+sprMesh.frustumCulled = false; worldRoot.add(sprMesh);
+const camLocal = new THREE.Vector3();
+function updateSprites(fx, fy) {
+  camera.getWorldPosition(camLocal); worldRoot.worldToLocal(camLocal);
+  const groups = new Map();
+  for (let i = 0; i < 40; i++) {
+    const y = oamSnap[i * 4] - 16, x = oamSnap[i * 4 + 1] - 8;
+    if (y <= -16 || y >= 144 || x <= -8 || x >= 160) continue;
+    const g = i >> 2; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i);
+  }
+  let q = 0;
+  for (const [, list] of groups) {
+    let mx = 1e9, my = 1e9;
+    for (const i of list) { mx = Math.min(mx, oamSnap[i * 4 + 1] - 8); my = Math.min(my, oamSnap[i * 4] - 16); }
+    const isPlayer = mx >= 62 && mx <= 66 && my >= 58 && my <= 62;
+    if (isPlayer && view === 'ego') continue;
+    const cxw = fx + (mx - 64) / 16 + 0.5, czw = fy + (my + 4 - 64) / 16 + 0.5;
+    let fx2 = cxw - camLocal.x, fz2 = czw - camLocal.z; const len = Math.hypot(fx2, fz2) || 1; fx2 /= len; fz2 /= len;
+    const rx = -fz2, rz = fx2;
+    for (const i of list) {
+      if (q >= MAXQ) break;
+      const sy = oamSnap[i * 4] - 16, sx = oamSnap[i * 4 + 1] - 8, t = oamSnap[i * 4 + 2], fl = oamSnap[i * 4 + 3];
+      const dx = sx - mx, dy = sy - my;
+      const l = (dx - 8) / 16, r = l + 0.5, top = 1 - dy / 16, bot = top - 0.5;
+      const p = q * 12;
+      const set = (k, a, yv) => { sprPos[p + k * 3] = cxw + rx * a; sprPos[p + k * 3 + 1] = yv; sprPos[p + k * 3 + 2] = czw + rz * a; };
+      set(0, l, top); set(1, r, top); set(2, r, bot); set(3, l, bot);
+      const h = (fl & 0x10) ? 128 : 0;
+      let u0 = (h + (t & 15) * 8) / 256, u1 = u0 + 8 / 256, v0 = 1 - ((t >> 4) * 8) / 128, v1 = v0 - 8 / 128;
+      if (fl & 0x20) [u0, u1] = [u1, u0];
+      if (fl & 0x40) [v0, v1] = [v1, v0];
+      const u = q * 8; sprUV.set([u0, v0, u1, v0, u1, v1, u0, v1], u);
+      q++;
+    }
+  }
+  for (let k = q * 12; k < MAXQ * 12; k++) sprPos[k] = 0;
+  sprGeo.attributes.position.needsUpdate = true; sprGeo.attributes.uv.needsUpdate = true;
+}
+
+// ---------- Schwebender Game-Boy-Bildschirm ----------
+const scrCv = document.createElement('canvas'); scrCv.width = 160; scrCv.height = 144;
+const scrCtx = scrCv.getContext('2d'); const scrImg = scrCtx.createImageData(160, 144);
+const scrTex = new THREE.CanvasTexture(scrCv); scrTex.magFilter = THREE.NearestFilter; scrTex.minFilter = THREE.LinearFilter; scrTex.generateMipmaps = false; scrTex.colorSpace = THREE.SRGBColorSpace;
+const hud = new THREE.Group(); scene.add(hud);
+const panel = new THREE.Group(); hud.add(panel);
+const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: scrTex, fog: false, toneMapped: false }));
+const bezel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#1b1530', fog: false }));
+bezel.position.z = -0.01; panel.add(bezel); panel.add(screenMesh);
+screenMesh.renderOrder = 10; bezel.renderOrder = 9; screenMesh.material.depthTest = false; bezel.material.depthTest = false;
+panel.visible = false;
+const panelState = { w: 0, h: 0, y: 0, z: -2, tilt: 0, vis: 0 };
+let hudYaw = 0;
+function drawScreen() {
+  if (gb.sgb.mask === 1) return;
+  const d = scrImg.data, fb = gb.fb, attr = gb.sgb.attr;
+  const pals = [0, 1, 2, 3].map(palRGB);
+  for (let y = 0; y < 144; y++) for (let x = 0; x < 160; x++) {
+    const i = y * 160 + x; let c = pals[attr[(y >> 3) * 20 + (x >> 3)]][fb[i]];
+    if (gb.sgb.mask === 2) c = [0, 0, 0]; else if (gb.sgb.mask === 3) c = pals[0][0];
+    d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255;
+  }
+  scrCtx.putImageData(scrImg, 0, 0); scrTex.needsUpdate = true;
+}
+// VR-Hinweistexte
+const toastCv = document.createElement('canvas'); toastCv.width = 512; toastCv.height = 96;
+const toastTex = new THREE.CanvasTexture(toastCv); toastTex.colorSpace = THREE.SRGBColorSpace;
+const toastMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.15), new THREE.MeshBasicMaterial({ map: toastTex, transparent: true, fog: false, depthTest: false }));
+toastMesh.position.set(0, -0.35, -1.2); toastMesh.renderOrder = 20; toastMesh.visible = false; hud.add(toastMesh);
+let toastUntil = 0;
+function vrToast(msg) {
+  const c = toastCv.getContext('2d'); c.clearRect(0, 0, 512, 96);
+  c.fillStyle = '#1b1530e8'; c.beginPath(); c.roundRect(4, 4, 504, 88, 24); c.fill();
+  c.fillStyle = '#ffcf3a'; c.font = '500 38px Rubik, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(msg, 256, 50);
+  toastTex.needsUpdate = true; toastMesh.visible = true; toastUntil = performance.now() + 1800;
+}
+
+// ---------- Eingabe ----------
+let touchKeys = 0, touchTurbo = false;
+const kb = new Set(); let mouse = null, lookYaw = 0, lookPitch = 0;
+const KEYMAP = { ArrowRight: 4, KeyD: 4, ArrowLeft: 5, KeyA: 5, ArrowUp: 6, KeyW: 6, ArrowDown: 7, KeyS: 7, KeyK: 0, KeyX: 0, KeyJ: 1, KeyZ: 1, Enter: 3, ShiftLeft: 2, ShiftRight: 2 };
+addEventListener('keydown', e => {
+  if (!gb || $('intro').style.display !== 'none') return;
+  if (e.code in KEYMAP || e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  kb.add(e.code);
+  if (e.code === 'KeyQ') actL(); if (e.code === 'KeyE') actR();
+  if (e.code === 'F5') { e.preventDefault(); quickSave(); } if (e.code === 'F9') { e.preventDefault(); quickLoad(); }
+});
+addEventListener('keyup', e => kb.delete(e.code));
+addEventListener('blur', () => kb.clear());
+$('c').addEventListener('pointerdown', e => { mouse = { x: e.clientX, y: e.clientY }; $('c').setPointerCapture(e.pointerId); });
+$('c').addEventListener('pointermove', e => { if (!mouse) return; lookYaw -= (e.clientX - mouse.x) * 0.004; lookPitch = Math.max(-1.2, Math.min(1.2, lookPitch - (e.clientY - mouse.y) * 0.004)); mouse = { x: e.clientX, y: e.clientY }; });
+$('c').addEventListener('pointerup', () => mouse = null);
+const edge = {};
+function rise(name, v) { const r = v && !edge[name]; edge[name] = v; return r; }
+const stickDir = { left: 0 };
+function stickToDpad(x, y, prev) {
+  const ax = Math.abs(x), ay = Math.abs(y), on = 0.5, off = 0.3;
+  let bits = 0;
+  if (Math.max(ax, ay) < (prev ? off : on)) return 0;
+  if (ax > ay) bits = x > 0 ? 1 << 4 : 1 << 5; else bits = y > 0 ? 1 << 7 : 1 << 6;
+  return bits;
+}
+let snapCool = 0;
+function pollInput() {
+  let k = touchKeys; turbo = kb.has('Space') || touchTurbo;
+  for (const [code, bit] of Object.entries(KEYMAP)) if (kb.has(code)) k |= 1 << bit;
+  // Gamepads (Standard-Belegung)
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const p of pads) {
+    if (!p) continue;
+    if (p.mapping !== 'standard') { k |= touchPad(p); continue; }
+    const b = i => p.buttons[i] && p.buttons[i].pressed;
+    if (b(0)) k |= 1; if (b(1)) k |= 2; if (b(8)) k |= 4; if (b(9)) k |= 8;
+    if (b(15)) k |= 16; if (b(14)) k |= 32; if (b(12)) k |= 64; if (b(13)) k |= 128;
+    k |= stickToDpad(p.axes[0], p.axes[1], stickDir.pad); stickDir.pad = stickToDpad(p.axes[0], p.axes[1], stickDir.pad);
+    if (rise('padL', b(4))) actL(); if (rise('padR', b(5))) actR();
+    if (b(6) || b(7)) turbo = true;
+  }
+  // VR-Controller
+  const ses = renderer.xr.getSession();
+  if (ses) for (const src of ses.inputSources) {
+    const p = src.gamepad; if (!p) continue;
+    const b = i => p.buttons[i] && p.buttons[i].pressed;
+    const ax = p.axes.length >= 4 ? [p.axes[2], p.axes[3]] : [p.axes[0] || 0, p.axes[1] || 0];
+    if (src.handedness === 'left') {
+      const d = stickToDpad(ax[0], ax[1], stickDir.left); stickDir.left = d; k |= d;
+      if (b(4)) k |= 4; if (b(5) || b(3)) k |= 8;
+      if (rise('vrL', b(0))) actL();
+      if (rise('vrLG', b(1))) cycleTurn();
+    } else if (src.handedness === 'right') {
+      if (b(4)) k |= 1; if (b(5)) k |= 2;
+      if (rise('vrR', b(0))) actR();
+      if (b(1)) turbo = true;
+      if (turnMode === 'off' && snapCool <= 0 && Math.abs(ax[0]) > 0.7) { manualYaw += ax[0] > 0 ? -Math.PI / 4 : Math.PI / 4; snapCool = 0.35; }
+    }
+  }
+  return k;
+}
+// Quest-Controller und andere Pads ohne Standard-Belegung (xr-standard: 0 Trigger, 1 Griff, 3 Stick, 4 A/X, 5 B/Y)
+function touchPad(p) {
+  const b = i => p.buttons[i] && p.buttons[i].pressed;
+  const hand = p.hand || (/left/i.test(p.id) ? 'left' : /right/i.test(p.id) ? 'right' : '');
+  const ax = p.axes.length >= 4 ? [p.axes[2], p.axes[3]] : [p.axes[0] || 0, p.axes[1] || 0];
+  let k = 0; const id = 'np' + p.index;
+  if (hand === 'right') {
+    if (b(4)) k |= 1; if (b(5)) k |= 2;
+    if (rise(id + 'R', b(0))) actR(); if (b(1)) turbo = true;
+    const d = stickToDpad(ax[0], ax[1], stickDir[id]); stickDir[id] = d; k |= d;
+  } else {
+    const d = stickToDpad(ax[0], ax[1], stickDir[id]); stickDir[id] = d; k |= d;
+    if (hand === 'left') { if (b(4)) k |= 4; if (b(5) || b(3)) k |= 8; if (rise(id + 'L', b(0))) actL(); }
+    else { if (b(0)) k |= 1; if (b(1)) k |= 2; if (b(2)) k |= 4; if (b(3)) k |= 8; }
+  }
+  return k;
+}
+function pulse(strength, ms) {
+  const ses = renderer.xr.getSession(); if (!ses) return;
+  for (const src of ses.inputSources) { const h = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (h && h.pulse) try { h.pulse(strength, ms); } catch (e) {} }
+}
+const VIEWS = { ego: 'Ego', schulter: 'Schulter', diorama: 'Diorama' };
+function actL() { override = override === 'auto' ? 'screen' : 'auto'; $('b-screen').textContent = 'Bildschirm: ' + (override === 'auto' ? 'Auto' : 'Immer'); toast(override === 'auto' ? 'Bildschirm automatisch' : 'Spielbildschirm eingeblendet'); }
+function actR() { const order = ['ego', 'schulter', 'diorama']; view = order[(order.indexOf(view) + 1) % 3]; $('b-view').textContent = 'Ansicht: ' + VIEWS[view]; toast('Ansicht: ' + VIEWS[view]); }
+
+// ---------- Emulation pro Frame ----------
+let hashTick = 0;
+function emuFrame(keys) {
+  for (let b = 0; b < 8; b++) gb.setKey(b, !!(keys & (1 << b)));
+  gb.runFrame();
+  oamSnap.set(gb.oam);
+  // Welt prüfen
+  const hd = GW.readHeader(gb), valid = GW.headerValid(hd) && (gb.io[0x40] & 0x80);
+  if (valid && (++hashTick % 6 === 0 || !world || hd.map !== world.hd.map)) {
+    const h = GW.mapHash(gb);
+    if (h !== worldHash) {
+      if (pendingHash === h) { const w = GW.readWorld(gb, hd.ts === 0 ? 6 : 1); if (w) { world = w; worldHash = h; buildWorld(w); snapFine(); updateAtlases(true); } pendingHash = null; }
+      else pendingHash = h;
+    }
+  }
+  // Feine Position aus dem Bildlauf
+  prevFine = { x: fine.x, y: fine.y };
+  const scx = gb.io[0x43], scy = gb.io[0x42];
+  if (world && valid && world.hd.map === hd.map) {
+    const pc = { x: hd.x + 6 + world.ring * 2, y: hd.y + 6 + world.ring * 2 };
+    if (!lastHdr || lastHdr.map !== hd.map || Math.abs(lastHdr.x - hd.x) > 2 || Math.abs(lastHdr.y - hd.y) > 2 || !lastScroll) { fine = { ...pc }; prevFine = { ...pc }; }
+    else {
+      const dx = ((scx - lastScroll.x + 128) & 255) - 128, dy = ((scy - lastScroll.y + 128) & 255) - 128;
+      if (mode !== 'screen' && Math.abs(dx) <= 8 && Math.abs(dy) <= 8) { fine.x += dx / 16; fine.y += dy / 16; }
+      if (dx === 0 && dy === 0 && gb.read(GW.ADDR.walk) === 0) still++; else still = 0;
+      if (still > 3 || Math.abs(fine.x - pc.x) > 1.5 || Math.abs(fine.y - pc.y) > 1.5) fine = { ...pc };
+    }
+    lastHdr = hd;
+    world.hd.x = hd.x; world.hd.y = hd.y;
+  }
+  lastScroll = { x: scx, y: scy };
+  // Blickrichtung
+  const face = gb.read(GW.ADDR.facing);
+  const fy = { 0: Math.PI, 4: 0, 8: -Math.PI / 2, 12: Math.PI / 2 }[face];
+  if (fy !== undefined && mode !== 'screen') yawTarget = fy;
+  // Modus bestimmen
+  let m = mode;
+  const playerOam = (() => { for (let i = 0; i < 40; i++) if (gb.oam[i * 4] === 76 && gb.oam[i * 4 + 1] === 72) return true; return false; })();
+  const inBattle = gb.read(GW.ADDR.battle);
+  if (valid && (inBattle === 1 || inBattle === 2)) m = 'screen';
+  else if (!valid || !world) { if (!(gb.io[0x40] & 0x80) && world) m = mode; else m = 'screen'; }
+  else if (still > 1) {
+    const diff = GW.screenDiff(gb, world);
+    if (!playerOam || diff.frac > 0.5) m = 'screen';
+    else if (diff.frac > 0) { m = 'dialog'; dialogBox = diff.box; }
+    else m = 'world';
+  }
+  if (m === candMode) candCount++; else { candMode = m; candCount = 0; }
+  if (candMode !== mode && candCount >= 2) {
+    if (candMode === 'screen' && mode === 'world') pulse(0.5, 120);
+    mode = candMode;
+  }
+  if (mode !== 'screen') updateAtlases(false);
+  // Batterie-Speicher sichern
+  if (gb.ramDirty && gb.frames % 180 === 0) { gb.ramDirty = false; idb.set('sram:' + romKey, gb.ram.slice()); }
+}
+function snapFine() { const hd = GW.readHeader(gb); fine = { x: hd.x + 6 + world.ring * 2, y: hd.y + 6 + world.ring * 2 }; prevFine = { ...fine }; lastHdr = hd; }
+
+// ---------- Kamera / Rig ----------
+const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler();
+function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * t; }
+function updateRig(dt, alpha) {
+  if (!world) return;
+  if (turnMode === 'off') yaw = 0;
+  else if (turnMode === 'snap') yaw = yawTarget;
+  else yaw = angLerp(yaw, yawTarget, 1 - Math.exp(-dt * 14));
+  const th = yaw + manualYaw;
+  const px = prevFine.x + (fine.x - prevFine.x) * alpha + 0.5, pz = prevFine.y + (fine.y - prevFine.y) * alpha + 0.5;
+  let s = S, off = new THREE.Vector3();
+  if (view === 'schulter') off.set(0, -2.6, -3.4);
+  if (view === 'diorama') { s = 0.06; off.set(0, xrMode ? 0.85 : 0.9, xrMode ? -0.75 : -1.0); }
+  worldRoot.scale.setScalar(s);
+  worldRoot.rotation.set(0, th, 0);
+  tmpV.set(px * s, 0, pz * s).applyAxisAngle(new THREE.Vector3(0, 1, 0), th);
+  worldRoot.position.set(-tmpV.x + off.x, off.y, -tmpV.z + off.z);
+  scene.fog.near = view === 'diorama' ? 500 : view === 'schulter' ? 20 : 14;
+  scene.fog.far = view === 'diorama' ? 600 : view === 'schulter' ? 80 : 70;
+  skyU.sun.value.set(0.4, 0.5, -0.6).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), th);
+  if (!xrMode) { camera.position.set(0, view === 'diorama' ? 1.45 : 1.6, 0); camera.rotation.set(lookPitch + (view === 'diorama' ? -0.55 : view === 'schulter' ? -0.85 : 0), lookYaw, 0); }
+}
+function updatePanel(dt) {
+  const showFull = mode === 'screen' || override === 'screen' || !world;
+  const showDialog = !showFull && mode === 'dialog' && dialogBox;
+  camera.getWorldPosition(tmpV); hud.position.copy(tmpV);
+  camera.getWorldQuaternion(tmpQ); tmpE.setFromQuaternion(tmpQ, 'YXZ');
+  const target = tmpE.y;
+  let diff = ((target - hudYaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  if (Math.abs(diff) > 0.45 || showFull) hudYaw += diff * (1 - Math.exp(-dt * (showFull ? 3 : 4)));
+  hud.rotation.set(xrMode ? 0 : tmpE.x, hudYaw, 0, 'YXZ');
+  let tw, th2, ty, tz, tilt;
+  if (showFull) {
+    const big = mode === 'screen' || !world;
+    tw = big ? 2.4 : 1.3; th2 = tw * 0.9; ty = big ? 0 : -0.35; tz = big ? -2.2 : -1.5; tilt = big ? 0 : 0.25;
+    scrTex.offset.set(0, 0); scrTex.repeat.set(1, 1);
+  } else if (showDialog) {
+    const [x0, y0, x1, y1] = dialogBox; const wt = x1 - x0 + 1, ht = y1 - y0 + 1;
+    tw = wt * 0.07; th2 = ht * 0.07; ty = -0.32; tz = -1.45; tilt = 0.28;
+    scrTex.offset.set(x0 * 8 / 160, 1 - (y1 + 1) * 8 / 144); scrTex.repeat.set(wt * 8 / 160, ht * 8 / 144);
+  }
+  const vis = showFull || showDialog;
+  panel.visible = vis;
+  if (vis) {
+    panel.position.set(0, ty, tz); panel.rotation.set(-tilt, 0, 0);
+    screenMesh.scale.set(tw, th2, 1); bezel.scale.set(tw + 0.08, th2 + 0.08, 1);
+    if (!xrMode) panel.position.y += 0;
+  }
+  // Bildschirm-Modus: Welt ausblenden, Kino-Umgebung
+  const theater = (mode === 'screen' || !world);
+  worldRoot.visible = !theater;
+  dust.visible = theater;
+  if (theater) { skyU.top.value.set('#1a1440'); skyU.bot.value.set('#0b0a18'); skyU.sunAmt.value = 0; dust.rotation.y += dt * 0.03; }
+  else if (world && world.hd.ts === 0) { skyU.top.value.set('#4f9dff'); skyU.sunAmt.value = 1; }
+  else { skyU.top.value.set('#06060c'); skyU.bot.value.set('#141320'); }
+  if (xrMode === 'ar') sky.visible = false; else sky.visible = true;
+  sky.position.copy(tmpV);
+  if (toastMesh.visible && performance.now() > toastUntil) toastMesh.visible = false;
+  return vis;
+}
+
+// ---------- Hauptschleife ----------
+let paused = false;
+function tickAll(dt, emuN) {
+  snapCool -= dt;
+  if (gb) {
+    const keys = pollInput();
+    let n = 0;
+    if (emuN !== undefined) { for (; n < emuN; n++) emuFrame(keys); acc = 0; }
+    else {
+      acc += dt * (turbo ? 3 : 1);
+      while (acc >= FRAME && n < (turbo ? 10 : 4)) { emuFrame(keys); acc -= FRAME; n++; }
+      if (acc > FRAME * 4) acc = 0;
+    }
+    updateRig(dt, Math.min(1, acc / FRAME));
+    if (world && worldRoot.visible) updateSprites(prevFine.x + (fine.x - prevFine.x) * Math.min(1, acc / FRAME), prevFine.y + (fine.y - prevFine.y) * Math.min(1, acc / FRAME));
+    if (updatePanel(dt) && n > 0) drawScreen();
+  }
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop((t) => {
+  const dt = Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t;
+  if (paused) return;
+  tickAll(dt);
+});
+
+// ---------- Audio ----------
+function startAudio() {
+  if (audio) { audio.resume && audio.resume(); return; }
+  try {
+    audio = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const node = audio.createScriptProcessor(1024, 0, 2);
+    node.onaudioprocess = e => {
+      const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
+      if (!gb || !sound) { L.fill(0); R.fill(0); return; }
+      const ap = gb.apu; const av = ap.available();
+      if (av > 6000) ap.rpos = (ap.wpos - 2048 * 2 + ap.buf.length) % ap.buf.length;
+      ap.pull(L, R);
+    };
+    node.connect(audio.destination);
+  } catch (e) { audio = null; }
+}
+
+// ---------- ROM laden ----------
+async function bootRom(bytes, saved) {
+  startAudio();
+  const sr = audio ? audio.sampleRate : 48000;
+  gb = new GB(bytes, { sampleRate: sr });
+  gb.tileDirty = true;
+  const origWrite = gb.write.bind(gb);
+  gb.write = (a, v) => { if (a >= 0x8000 && a < 0x9800) gb.tileDirty = true; origWrite(a, v); };
+  let sum = 0; for (let i = 0; i < bytes.length; i += 97) sum = (sum * 31 + bytes[i]) | 0;
+  romKey = (sum >>> 0).toString(16);
+  const title = String.fromCharCode(...bytes.slice(0x134, 0x143)).replace(/\0.*$/, '').trim();
+  const sram = await idb.get('sram:' + romKey);
+  if (sram && sram.length) { gb.ram.set(sram.length > gb.ram.length ? sram.slice(0, gb.ram.length) : sram); }
+  world = null; worldHash = 0; mode = 'screen';
+  $('status').textContent = 'Geladen: ' + (title || 'ROM') + '. Wähle VR oder Bildschirm.';
+  for (const b of ['vrbtn', 'deskbtn', 'arbtn']) $(b).disabled = false;
+  if (!saved) idb.set('rom', bytes);
+  window.__gb = gb;
+}
+window.__bootRom = bootRom;
+$('romfile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const buf = new Uint8Array(await f.arrayBuffer());
+  if (buf.length < 0x8000) { $('status').textContent = 'Das sieht nicht nach einem Game-Boy-ROM aus.'; return; }
+  await bootRom(buf, false);
+});
+idb.get('rom').then(r => { if (r && r.length) { $('resume').hidden = false; $('resume').onclick = async () => { await bootRom(r instanceof Uint8Array ? r : new Uint8Array(r), true); }; } }).catch(() => {});
+
+function enterPlay() {
+  $('intro').style.display = 'none'; $('bar').style.display = 'flex'; if (padOn) $('pad').style.display = 'flex';
+  startAudio();
+}
+$('deskbtn').onclick = () => { enterPlay(); toast('Pfeiltasten, K = A, J = B, Enter = Start'); };
+let lastXrError = '';
+async function startXR(kind) {
+  const modeName = kind === 'ar' ? 'immersive-ar' : 'immersive-vr';
+  if (!navigator.xr) { showXrHelp('Dieser Browser bietet hier kein WebXR an (navigator.xr fehlt).'); return; }
+  // requestSession muss direkt im Klick passieren, deshalb zuerst und ohne vorheriges await
+  const tries = [
+    { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] },
+    { optionalFeatures: ['local-floor'] },
+    {},
+  ];
+  let ses = null, errs = [];
+  for (const opt of tries) {
+    try { ses = await navigator.xr.requestSession(modeName, opt); break; }
+    catch (e) { errs.push(e.name + ': ' + e.message); if (e.name === 'SecurityError' || e.name === 'NotAllowedError') break; }
+  }
+  if (!ses) { lastXrError = errs.join(' | '); showXrHelp('Die Brille hat die VR-Sitzung abgelehnt.', lastXrError); return; }
+  enterPlay();
+  xrMode = kind;
+  if (kind === 'ar') { view = 'diorama'; $('b-view').textContent = 'Ansicht: Diorama'; }
+  camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
+  let ok = false;
+  for (const space of ['local-floor', 'local', 'viewer']) {
+    try { renderer.xr.setReferenceSpaceType(space); await renderer.xr.setSession(ses); ok = true; if (space !== 'local-floor') toast('Boden-Höhe geschätzt'); break; }
+    catch (e) { errs.push('Raum ' + space + ': ' + e.message); }
+  }
+  if (!ok) { try { await ses.end(); } catch (e) {} xrMode = null; camera.position.set(0, 1.6, 0); lastXrError = errs.join(' | '); showXrHelp('Die VR-Sitzung startete, aber kein Raum-Bezug war verfügbar.', lastXrError); return; }
+  ses.addEventListener('end', () => { xrMode = null; camera.position.set(0, 1.6, 0); });
+  toast(kind === 'ar' ? 'AR-Diorama' : 'Willkommen in der Taschenwelt');
+}
+async function xrReport() {
+  const L = [];
+  const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  L.push(['Sichere Verbindung (https)', window.isSecureContext ? 'ja' : 'nein']);
+  L.push(['WebXR im Browser', navigator.xr ? 'ja' : 'nein']);
+  L.push(['Seite läuft in einem Rahmen', inFrame ? 'ja' : 'nein']);
+  let pol = 'unbekannt';
+  try { const fp = document.permissionsPolicy || document.featurePolicy; if (fp && fp.allowsFeature) pol = fp.allowsFeature('xr-spatial-tracking') ? 'ja' : 'nein, gesperrt'; } catch (e) {}
+  L.push(['Rahmen erlaubt VR', pol]);
+  for (const m of ['immersive-vr', 'immersive-ar']) {
+    let v = 'nein'; try { if (navigator.xr) v = (await navigator.xr.isSessionSupported(m)) ? 'ja' : 'nein'; } catch (e) { v = 'Fehler: ' + e.name; }
+    L.push([m === 'immersive-vr' ? 'VR-Modus gemeldet' : 'AR-Modus gemeldet', v]);
+  }
+  if (lastXrError) L.push(['Letzter Fehler', lastXrError]);
+  return { L, inFrame, pol };
+}
+async function showXrHelp(msg, detail) {
+  const r = await xrReport();
+  const blocked = r.pol.startsWith('nein') || /Security|NotAllowed|permission|policy|feature/i.test(detail || '');
+  $('xr-msg').textContent = msg + (blocked ? ' Ursache: Die Seite läuft hier in einem eingebetteten Rahmen, der VR nicht freigibt. Das liegt nicht an deiner Brille. Öffne dieselbe Datei auf einer eigenen Webadresse (siehe unten), dann klappt der VR-Start.' : '');
+  $('xr-list').innerHTML = r.L.map(([k, v]) => '<tr><td>' + k + '</td><td>' + String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</td></tr>').join('');
+  $('xrhelp').hidden = false;
+  toast('VR konnte nicht starten');
+}
+$('vrbtn').onclick = () => startXR('vr');
+$('arbtn').onclick = () => startXR('ar');
+$('b-vr').onclick = () => startXR('vr');
+$('b-view').onclick = actR; $('b-screen').onclick = actL;
+function cycleTurn() { turnMode = { smooth: 'snap', snap: 'off', off: 'smooth' }[turnMode]; manualYaw = 0; const n = { smooth: 'weich', snap: 'sofort', off: 'aus (Norden fest)' }[turnMode]; $('b-turn').textContent = 'Drehung: ' + n; toast('Drehung: ' + n); }
+$('b-turn').onclick = cycleTurn;
+addEventListener('pagehide', () => { if (gb && gb.ramDirty) { gb.ramDirty = false; idb.set('sram:' + romKey, gb.ram.slice()); } });
+$('b-sound').onclick = () => { sound = !sound; $('b-sound').textContent = 'Ton: ' + (sound ? 'an' : 'aus'); startAudio(); };
+$('xr-check').onclick = () => showXrHelp('Ergebnis für diese Seite.');
+$('b-xrcheck').onclick = () => showXrHelp('Ergebnis für diese Seite.');
+$('xr-close').onclick = () => { $('xrhelp').hidden = true; };
+$('b-help').onclick = () => { const h = $('help'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; };
+let padOn = true;
+{
+  const held = new Map();
+  const recompute = () => { let k = 0; for (const b of held.values()) if (b.dataset.k) k |= 1 << +b.dataset.k; touchKeys = k; };
+  for (const b of document.querySelectorAll('#pad button')) {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (x) {} b.classList.add('on'); held.set(e.pointerId, b); recompute();
+      if (b.dataset.a === 'L') actL(); if (b.dataset.a === 'R') actR(); startAudio(); });
+    const up = e => { b.classList.remove('on'); held.delete(e.pointerId); recompute(); };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  $('b-pad').onclick = () => { padOn = !padOn; $('pad').style.display = padOn ? 'flex' : 'none'; $('b-pad').textContent = 'Tasten: ' + (padOn ? 'an' : 'aus'); if (!padOn) touchKeys = 0; };
+}
+async function quickSave() { if (!gb) return; await idb.set('state:' + romKey, gb.saveState()); toast('Schnell gespeichert'); }
+async function quickLoad() { if (!gb) return; const s = await idb.get('state:' + romKey); if (!s) { toast('Kein Schnellspeicher vorhanden'); return; } gb.loadState(s); gb.tileDirty = true; worldHash = 0; world = null; lastHdr = null; toast('Schnellspeicher geladen'); }
+$('b-qs').onclick = quickSave; $('b-ql').onclick = quickLoad;
+window.__debug = { pause: v => { paused = v; }, step: (n, dt) => { tickAll(dt || 0.5, n); }, key: (k) => { kb.clear(); if (k) kb.add(k); }, get mode() { return mode; }, get world() { return world; }, get fine() { return fine; }, setView: v => { view = v; $('b-view').textContent = 'Ansicht: ' + VIEWS[v]; }, setOverride: o => { override = o; }, enterPlay };
+
+// WebXR-Verfügbarkeit
+(async () => {
+  let vr = false, ar = false;
+  try { if (navigator.xr) { vr = await navigator.xr.isSessionSupported('immersive-vr'); ar = await navigator.xr.isSessionSupported('immersive-ar'); } } catch (e) {}
+  if (!vr) { $('vrbtn').textContent = 'VR nicht verfügbar'; $('vrbtn').dataset.na = 1; $('b-vr').hidden = true; }
+  const r = await xrReport();
+  if (vr && r.pol.startsWith('nein')) $('status').textContent = 'Hinweis: Dieser eingebettete Rahmen sperrt VR. Tippe auf VR-Check für die Lösung.';
+  if (ar) $('arbtn').hidden = false;
+  const fix = () => { if ($('vrbtn').dataset.na && !$('vrbtn').disabled) $('vrbtn').disabled = true; };
+  new MutationObserver(fix).observe($('vrbtn'), { attributes: true });
+})();
+}
+</script>
+</body>
+</html>

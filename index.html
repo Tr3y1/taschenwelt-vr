@@ -49,6 +49,8 @@ h1{font:400 clamp(26px,4.4vw,44px)/1.15 'Press Start 2P',monospace;margin:0 0 18
    <button id="xr-check">VR-Check</button>
   </div>
   <p id="status"></p>
+  <div class="row" style="margin-top:14px"><label class="btn" for="gbafile">Feuerrot/Blattgrün-ROM für farbige Kampf-Pokémon (optional)<input id="gbafile" type="file" accept=".gba" hidden></label></div>
+  <p id="gbastatus" class="note"></p>
   <p class="note">Das ROM bleibt in deinem Browser und wird nirgendwohin hochgeladen. Spielstände aus dem Spiel (Speichern im Menü) werden lokal in diesem Browser gesichert. Gebaut für die deutsche Rote und Blaue Edition, andere Spiele laufen im Bildschirm-Modus.</p>
  </div>
  <div class="art" aria-hidden="true">
@@ -86,7 +88,7 @@ h1{font:400 clamp(26px,4.4vw,44px)/1.15 'Press Start 2P',monospace;margin:0 0 18
  <button id="b-vr">VR</button>
  <button id="b-view">Ansicht: Ego</button>
  <button id="b-screen">Bildschirm: Auto</button>
- <button id="b-turn">Drehung: weich</button>
+ <button id="b-turn">Steuerung: Blickrichtung</button>
  <button id="b-sound">Ton: an</button>
  <button id="b-qs">Schnellspeichern</button>
  <button id="b-ql">Schnell laden</button>
@@ -98,16 +100,16 @@ h1{font:400 clamp(26px,4.4vw,44px)/1.15 'Press Start 2P',monospace;margin:0 0 18
  <h2>Steuerung</h2>
  <table>
   <tr><td>Game Boy</td><td><b>VR-Controller</b> · Gamepad · Tastatur</td></tr>
-  <tr><td>Steuerkreuz</td><td>linker Stick · Steuerkreuz/Stick · Pfeiltasten oder WASD</td></tr>
+  <tr><td>Laufen</td><td>linker Stick: hoch = dahin, wohin du schaust, links = nach links · Steuerkreuz/Stick · Pfeiltasten oder WASD</td></tr>
   <tr><td>A</td><td>A (rechts) · A · K oder X</td></tr>
   <tr><td>B</td><td>B (rechts) · B · J oder Z</td></tr>
   <tr><td>Start</td><td>Y (links) oder Stick drücken · Start · Enter</td></tr>
   <tr><td>Select</td><td>X (links) · Select · Umschalt</td></tr>
   <tr><td>L-Schulter</td><td>linker Trigger · LB · Q: Spielbildschirm einblenden</td></tr>
   <tr><td>R-Schulter</td><td>rechter Trigger · RB · E: Ansicht Ego / Schulter / Diorama</td></tr>
-  <tr><td>Drehung</td><td>linker Griff: weich / sofort / aus</td></tr>
+  <tr><td>Steuerart</td><td>linker Griff oder C: Blickrichtung / Klassisch (hoch = Norden)</td></tr>
   <tr><td>Turbo</td><td>rechter Griff halten · RT · Leertaste</td></tr>
-  <tr><td>Umsehen</td><td>Kopf drehen · rechter Stick (Drehung aus) · Maus ziehen</td></tr>
+  <tr><td>Umsehen</td><td>Kopf drehen · rechter Stick dreht in 45°-Schritten · Maus ziehen</td></tr>
  </table>
 </div>
 <div id="toast"></div>
@@ -447,6 +449,7 @@ class GB {
     this.oam = new Uint8Array(0xa0); this.hram = new Uint8Array(0x7f); this.io = new Uint8Array(0x80);
     this.ie = 0;
     this.fb = new Uint8Array(160 * 144); // Graustufen 0..3 nach Palette
+    this.objFb = new Uint8Array(160 * 144).fill(255); // nur Sprite-Pixel, 255 = leer
     this.sgbEnabled = opts.sgb !== false && rom[0x146] === 0x03;
     this.sgb = new SGB(this);
     this.apu = new APU(opts.sampleRate);
@@ -637,6 +640,7 @@ class GB {
         this.winLine++;
       }
     } else { for (let x = 0; x < 160; x++) { raw[x] = 0; fb[o + x] = bgp & 3; } }
+    const ofb = this.objFb; ofb.fill(255, o, o + 160);
     if (lcdc & 2) {
       const h = (lcdc & 4) ? 16 : 8; const oam = this.oam;
       const list = [];
@@ -653,7 +657,7 @@ class GB {
           const c = ((vram[addr] >> bit) & 1) | (((vram[addr + 1] >> bit) & 1) << 1);
           if (!c) continue;
           if ((fl & 0x80) && raw[x] !== 0) continue;
-          fb[o + x] = (pal >> (c * 2)) & 3;
+          fb[o + x] = ofb[o + x] = (pal >> (c * 2)) & 3;
         }
       }
     }
@@ -828,7 +832,7 @@ class GB {
       }
       return o;
     };
-    return JSON.stringify({ v: 1, gb: ser(this, ['rom', 'fb', '_raw', 'sgb', 'apu', 'keys']), sgb: ser(this.sgb, ['gb', 'cmdBuf', 'packet']), apu: ser(this.apu, ['buf', 'wpos', 'rpos', 'sampleRate', 'cyclesPerSample', 'enabled', 'sampleAcc']) });
+    return JSON.stringify({ v: 1, gb: ser(this, ['rom', 'fb', 'objFb', '_raw', 'sgb', 'apu', 'keys']), sgb: ser(this.sgb, ['gb', 'cmdBuf', 'packet']), apu: ser(this.apu, ['buf', 'wpos', 'rpos', 'sampleRate', 'cyclesPerSample', 'enabled', 'sampleAcc']) });
   }
   loadState(json) {
     const s = typeof json === 'string' ? JSON.parse(json) : json;
@@ -968,6 +972,68 @@ global.GBWorld = API;
 if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>// Liest Pokémon-Kampfgrafiken (vorne/hinten, 64x64, 16 Farben) aus einem GBA-ROM der Feuerroten/Blattgrünen Edition
+(function (global) {
+'use strict';
+function u32(d, o) { return (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0; }
+function u16(d, o) { return d[o] | (d[o + 1] << 8); }
+function lz77(d, off) {
+  if (d[off] !== 0x10) return null;
+  const size = d[off + 1] | (d[off + 2] << 8) | (d[off + 3] << 16);
+  if (size === 0 || size > 0x10000) return null;
+  const out = new Uint8Array(size); let o = 0, i = off + 4;
+  while (o < size) {
+    const flags = d[i++];
+    for (let b = 0; b < 8 && o < size; b++) {
+      if (flags & (0x80 >> b)) {
+        const x = d[i++], y = d[i++];
+        const len = (x >> 4) + 3, disp = (((x & 15) << 8) | y) + 1;
+        for (let k = 0; k < len && o < size; k++) { out[o] = out[o - disp]; o++; }
+      } else out[o++] = d[i++];
+      if (i >= d.length) return null;
+    }
+  }
+  return out;
+}
+function findTables(d) {
+  const pics = [], pals = [];
+  for (let off = 0; off < d.length - 120; off += 4) {
+    let okP = true, okL = true;
+    for (let i = 1; i <= 10 && (okP || okL); i++) {
+      const p = u32(d, off + i * 8);
+      if (p < 0x08000000 || p >= 0x0a000000) { okP = okL = false; break; }
+      if (!(u16(d, off + i * 8 + 4) === 0x800 && u16(d, off + i * 8 + 6) === i)) okP = false;
+      if (u16(d, off + i * 8 + 4) !== i) okL = false;
+    }
+    if (okP) pics.push(off);
+    if (okL) pals.push(off);
+    if (pics.length >= 2 && pals.length >= 1) break;
+  }
+  return { front: pics[0], back: pics[1], pal: pals[0] };
+}
+// Liefert { front: [dex] -> {idx, pal}, back: ... } für Nr. 1..151
+function extract(d, maxDex) {
+  maxDex = maxDex || 151;
+  const t = findTables(d);
+  if (t.front === undefined || t.back === undefined || t.pal === undefined) return null;
+  const read = (tab, n) => { const p = u32(d, tab + n * 8) - 0x08000000; const raw = lz77(d, p); if (!raw || raw.length < 2048) return null;
+    const idx = new Uint8Array(64 * 64);
+    for (let tile = 0; tile < 64; tile++) { const tx = tile & 7, ty = tile >> 3;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const b = raw[tile * 32 + y * 4 + (x >> 1)]; idx[(ty * 8 + y) * 64 + tx * 8 + x] = (x & 1) ? b >> 4 : b & 15; } }
+    return idx; };
+  const out = { front: [], back: [], pal: [] };
+  for (let n = 1; n <= maxDex; n++) {
+    const pp = lz77(d, u32(d, t.pal + n * 8) - 0x08000000);
+    const pal = new Uint16Array(16); if (pp) for (let i = 0; i < 16; i++) pal[i] = u16(pp, i * 2);
+    out.pal[n] = pal; out.front[n] = read(t.front, n); out.back[n] = read(t.back, n);
+  }
+  return out;
+}
+const API = { extract, findTables, lz77 };
+global.GBAPics = API;
+if (typeof module !== 'undefined') module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -976,6 +1042,7 @@ const $ = id => document.getElementById(id);
 const S = 1.6;              // Meter pro Spielfeld (16x16 Pixel)
 const FRAME = 1 / 59.7275;
 const GW = window.GBWorld;
+const ADDR_ENEMY = 0xcfea, ADDR_PLAYER = 0xd019;
 
 // ---------- Zustand ----------
 let gb = null, romKey = '', audio = null, sound = true;
@@ -983,11 +1050,12 @@ let world = null, worldMeshes = [], worldHash = 0, pendingHash = null;
 let mode = 'screen', candMode = 'screen', candCount = 0, dialogBox = null;
 let override = 'auto';             // auto | screen
 let view = 'ego';                  // ego | schulter | diorama
-let turnMode = 'smooth';           // smooth | snap | off
+let ctrl = 'blick';                // blick (Stick relativ zum Blick) | klassisch
 let fine = { x: 0, y: 0 }, prevFine = { x: 0, y: 0 }, lastScroll = null, lastHdr = null, still = 0;
-let yaw = 0, yawTarget = 0, manualYaw = 0;
+let yaw = 0, yawTarget = 0, manualYaw = 0, realignPending = false, shoulderY = 2.6, shoulderB = 3.4;
 let acc = 0, lastT = 0, turbo = false;
-let xrMode = null;
+let xrMode = null, lastOutdoor = true;
+let gbaPics = null, dexOrder = null;
 const oamSnap = new Uint8Array(160);
 
 // ---------- Speicher (IndexedDB, mit Rückfall) ----------
@@ -1006,13 +1074,30 @@ function toast(msg) {
   vrToast(msg);
 }
 
+// ---------- Hochskalierung (Scale2x, zweimal = 4x) ----------
+function scale2x(src, w, h) {
+  const out = new Uint8Array(w * h * 4), W2 = w * 2;
+  for (let y = 0; y < h; y++) {
+    const yu = (y > 0 ? y - 1 : y) * w, yd = (y < h - 1 ? y + 1 : y) * w, yo = y * w;
+    for (let x = 0; x < w; x++) {
+      const P = src[yo + x], A = src[yu + x], D = src[yd + x], C = src[yo + (x > 0 ? x - 1 : x)], B = src[yo + (x < w - 1 ? x + 1 : x)];
+      let e0 = P, e1 = P, e2 = P, e3 = P;
+      if (A !== D && C !== B) { if (C === A) e0 = A; if (A === B) e1 = B; if (C === D) e2 = C; if (D === B) e3 = B; }
+      const o = y * 2 * W2 + x * 2; out[o] = e0; out[o + 1] = e1; out[o + W2] = e2; out[o + W2 + 1] = e3;
+    }
+  }
+  return out;
+}
+const up4 = (s, w, h) => scale2x(scale2x(s, w, h), w * 2, h * 2);
+
 // ---------- three.js Grundgerüst ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
-renderer.xr.setFoveation(0.5);
+renderer.xr.setFramebufferScaleFactor(1.3);
+renderer.xr.setFoveation(0.25);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 600);
 camera.rotation.order = 'YXZ';
@@ -1020,7 +1105,6 @@ const dolly = new THREE.Group(); dolly.add(camera); scene.add(dolly);
 camera.position.set(0, 1.6, 0);
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-// Himmel
 const skyU = { top: { value: new THREE.Color('#4f9dff') }, bot: { value: new THREE.Color('#dff2ff') }, sun: { value: new THREE.Vector3(0.4, 0.5, -0.6).normalize() }, sunAmt: { value: 1 } };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
   uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -1029,13 +1113,15 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.Shad
 }));
 sky.renderOrder = -10; scene.add(sky);
 scene.fog = new THREE.Fog('#dff2ff', 14, 70);
+function setOutdoorSky(on) {
+  if (on) { skyU.top.value.set('#4f9dff'); skyU.bot.value.set('#dcefff'); skyU.sunAmt.value = 1; scene.fog.color.set('#d4ecff'); }
+  else { skyU.top.value.set('#06060c'); skyU.bot.value.set('#141320'); skyU.sunAmt.value = 0; scene.fog.color.set('#0b0b14'); }
+}
 
-// Lichter und Welt
 const worldRoot = new THREE.Group(); scene.add(worldRoot);
 const hemi = new THREE.HemisphereLight('#ffffff', '#8a8f9a', 0.85); scene.add(hemi);
-const sunL = new THREE.DirectionalLight('#fff4dc', 0.55); sunL.position.set(-6, 10, -4); worldRoot.add(sunL); worldRoot.add(sunL.target);
+const sunL = new THREE.DirectionalLight('#fff4dc', 0.6); sunL.position.set(-6, 10, -4); worldRoot.add(sunL); worldRoot.add(sunL.target);
 
-// Partikel für den Bildschirm-Modus
 const dust = (() => {
   const g = new THREE.BufferGeometry(), n = 260, p = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const r = 4 + Math.random() * 14, a = Math.random() * 6.28; p[i * 3] = Math.cos(a) * r; p[i * 3 + 1] = Math.random() * 7 - 1; p[i * 3 + 2] = Math.sin(a) * r; }
@@ -1044,112 +1130,217 @@ const dust = (() => {
   m.visible = false; m.renderOrder = -5; scene.add(m); return m;
 })();
 
-// ---------- Kachel-Atlanten ----------
-const atlasCv = document.createElement('canvas'); atlasCv.width = atlasCv.height = 256;
-const atlasCtx = atlasCv.getContext('2d'); const atlasImg = atlasCtx.createImageData(256, 256);
-const atlasTex = new THREE.CanvasTexture(atlasCv);
-atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.LinearMipmapLinearFilter; atlasTex.colorSpace = THREE.SRGBColorSpace;
-atlasTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-const sprCv = document.createElement('canvas'); sprCv.width = 256; sprCv.height = 128;
-const sprCtx = sprCv.getContext('2d'); const sprImg = sprCtx.createImageData(256, 128);
-const sprTex = new THREE.CanvasTexture(sprCv);
-sprTex.magFilter = sprTex.minFilter = THREE.NearestFilter; sprTex.generateMipmaps = false; sprTex.colorSpace = THREE.SRGBColorSpace;
-
+// ---------- Farben ----------
 const DEF_PAL = [0xf8f8e8, 0xa8c890, 0x588858, 0x203828].map(c => [(c >> 16) & 255, (c >> 8) & 255, c & 255]);
-function palRGB(p) { // 4 Farben [r,g,b] aus SGB-Palette p
+function palRGB(p) {
   if (!gb || !gb.sgb.active) return DEF_PAL;
   const out = []; for (let i = 0; i < 4; i++) out.push(GB.rgb555(gb.sgb.pal[p * 4 + i])); return out;
 }
 function worldPal() { return gb ? gb.sgb.attr[9 * 20 + 10] : 0; }
+function tileAddr(t) { return (gb.io[0x40] & 0x10) ? t * 16 : 0x1000 + ((t << 24) >> 24) * 16; }
+function tileRaw(addr, out) { const v = gb.vram; for (let y = 0; y < 8; y++) { const lo = v[addr + y * 2], hi = v[addr + y * 2 + 1]; for (let x = 0; x < 8; x++) { const b = 7 - x; out[y * 8 + x] = ((lo >> b) & 1) | (((hi >> b) & 1) << 1); } } return out; }
+
+// ---------- Kachel-Atlas, 4x hochskaliert ----------
+const ATL = 1024, SLOT = 64, TSZ = 32, PAD = 16;
+const atlasCv = document.createElement('canvas'); atlasCv.width = atlasCv.height = ATL;
+const atlasCtx = atlasCv.getContext('2d'); const atlasImg = atlasCtx.createImageData(ATL, ATL);
+const atlasTex = new THREE.CanvasTexture(atlasCv);
+atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.LinearMipmapLinearFilter; atlasTex.colorSpace = THREE.SRGBColorSpace;
+atlasTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const tileShadow = new Uint8Array(4096), tileUp = new Array(256);
 let atlasKey = '';
-function tilePix(addr, px, py) { const v = gb.vram; const bit = 7 - px; return ((v[addr + py * 2] >> bit) & 1) | (((v[addr + py * 2 + 1] >> bit) & 1) << 1); }
+const rawBuf = new Uint8Array(64);
 function updateAtlases(force) {
-  const key = [gb.io[0x47], gb.io[0x48], gb.io[0x49], gb.sgb.palVersion, gb.io[0x40] & 0x10, worldPal()].join(',');
-  if (!force && !gb.tileDirty && key === atlasKey) return;
+  const key = [gb.io[0x47], gb.sgb.palVersion, gb.io[0x40] & 0x10, worldPal(), gb.sgb.active].join(',');
+  const recolor = force || key !== atlasKey;
+  if (!recolor && !gb.tileDirty) return;
   atlasKey = key; gb.tileDirty = false;
-  const pal = palRGB(worldPal()), lcdc = gb.io[0x40];
-  const shade = n => (n >> 0) & 3;
-  const bgp = gb.io[0x47], op0 = gb.io[0x48], op1 = gb.io[0x49];
-  const d = atlasImg.data;
+  const pal = palRGB(worldPal()), bgp = gb.io[0x47], d = atlasImg.data;
+  const shade = [0, 1, 2, 3].map(c => pal[(bgp >> (c * 2)) & 3]);
+  let changed = 0;
   for (let t = 0; t < 256; t++) {
-    const addr = (lcdc & 0x10) ? t * 16 : 0x1000 + ((t << 24) >> 24) * 16;
-    const ox = (t & 15) * 16, oy = (t >> 4) * 16;
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      const px = Math.min(7, Math.max(0, x - 4)), py = Math.min(7, Math.max(0, y - 4));
-      const c = pal[(bgp >> (tilePix(addr, px, py) * 2)) & 3];
-      const o = ((oy + y) * 256 + ox + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+    const addr = tileAddr(t);
+    let same = !!tileUp[t];
+    for (let i = 0; i < 16 && same; i++) if (tileShadow[t * 16 + i] !== gb.vram[addr + i]) same = false;
+    if (same && !recolor) continue;
+    if (!same) { for (let i = 0; i < 16; i++) tileShadow[t * 16 + i] = gb.vram[addr + i]; tileUp[t] = up4(tileRaw(addr, rawBuf), 8, 8); }
+    const up = tileUp[t], ox = (t & 15) * SLOT, oy = (t >> 4) * SLOT;
+    for (let y = 0; y < SLOT; y++) {
+      const sy = Math.min(TSZ - 1, Math.max(0, y - PAD)) * TSZ;
+      for (let x = 0; x < SLOT; x++) {
+        const c = shade[up[sy + Math.min(TSZ - 1, Math.max(0, x - PAD))]], o = ((oy + y) * ATL + ox + x) * 4;
+        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+      }
     }
+    if (!recolor) atlasCtx.putImageData(atlasImg, 0, 0, ox, oy, SLOT, SLOT);
+    changed++;
   }
-  atlasCtx.putImageData(atlasImg, 0, 0); atlasTex.needsUpdate = true;
-  const s = sprImg.data;
-  for (let h = 0; h < 2; h++) { const obp = h ? op1 : op0;
-    for (let t = 0; t < 256; t++) { const addr = t * 16, ox = h * 128 + (t & 15) * 8, oy = (t >> 4) * 8;
-      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-        const ci = tilePix(addr, x, y), o = ((oy + y) * 256 + ox + x) * 4;
-        if (!ci) { s[o + 3] = 0; continue; }
-        const c = pal[(obp >> (ci * 2)) & 3]; s[o] = c[0]; s[o + 1] = c[1]; s[o + 2] = c[2]; s[o + 3] = 255;
-      } } }
-  sprCtx.putImageData(sprImg, 0, 0); sprTex.needsUpdate = true;
-  // Himmel an die Palette anpassen
-  if (world && world.hd.ts === 0) { const l = pal[(bgp) & 3]; skyU.bot.value.setRGB(l[0] / 255 * .55 + .45 * .86, l[1] / 255 * .55 + .45 * .95, l[2] / 255 * .55 + .45 * 1, THREE.SRGBColorSpace); }
+  if (recolor) atlasCtx.putImageData(atlasImg, 0, 0);
+  if (changed) atlasTex.needsUpdate = true;
+  if (world && world.hd.ts === 0) { const l = shade[0]; skyU.bot.value.setRGB(l[0] / 255 * .5 + .45, l[1] / 255 * .5 + .48, l[2] / 255 * .5 + .5, THREE.SRGBColorSpace); }
 }
 
 // ---------- Welt-Geometrie ----------
 const worldMat = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true });
+const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const icoBase = new THREE.IcosahedronGeometry(1, 0).toNonIndexed().attributes.position.array;
+const boxBase = new THREE.BoxGeometry(1, 1, 1).toNonIndexed().attributes.position.array;
+function hash2(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
 function buildWorld(w) {
   for (const m of worldMeshes) { worldRoot.remove(m); m.geometry.dispose(); }
   worldMeshes = [];
   const P = [], U = [], N = [], C = [], I = [];
-  const W2 = w.W * 2;
-  const tileOf = (cx, cy, sx, sy) => w.tiles[(cy * 2 + sy) * W2 + cx * 2 + sx];
-  const H = (cx, cy) => (cx < 0 || cy < 0 || cx >= w.W || cy >= w.H) ? 0 : w.height[cy * w.W + cx];
-  function quad(a, b, c, d, n, t, sh) {
+  const W2 = w.W * 2, outdoor = w.hd.ts === 0;
+  const tileG = (gx, gy) => (gx < 0 || gy < 0 || gx >= W2 || gy >= w.H * 2) ? 0 : w.tiles[gy * W2 + gx];
+  const tileOf = (cx, cy, sx, sy) => tileG(cx * 2 + sx, cy * 2 + sy);
+  const idx = (cx, cy) => cy * w.W + cx;
+  const inG = (cx, cy) => cx >= 0 && cy >= 0 && cx < w.W && cy < w.H;
+  const uvT = t => { const u0 = ((t & 15) * SLOT + PAD + 0.5) / ATL, v0 = 1 - ((t >> 4) * SLOT + PAD + 0.5) / ATL, s = (TSZ - 1) / ATL; return [u0, v0, u0 + s, v0 - s]; };
+  function quad(a, b, c, d, t, sh, uv) {
     const base = P.length / 3; P.push(...a, ...b, ...c, ...d);
+    const e1 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], e2 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
     for (let i = 0; i < 4; i++) N.push(n[0], n[1], n[2]);
-    const sx = (t & 15) * 16 + 4, sy = (t >> 4) * 16 + 4, u0 = sx / 256, u1 = (sx + 8) / 256, v0 = 1 - sy / 256, v1 = 1 - (sy + 8) / 256;
-    U.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    const [u0, v0, u1, v1] = uvT(t);
+    if (uv) U.push(u0 + (u1 - u0) * uv[0], v0 + (v1 - v0) * uv[1], u0 + (u1 - u0) * uv[2], v0 + (v1 - v0) * uv[1], u0 + (u1 - u0) * uv[2], v0 + (v1 - v0) * uv[3], u0 + (u1 - u0) * uv[0], v0 + (v1 - v0) * uv[3]);
+    else U.push(u0, v0, u1, v0, u1, v1, u0, v1);
     for (let i = 0; i < 4; i++) C.push(sh[i], sh[i], sh[i]);
     I.push(base, base + 3, base + 1, base + 1, base + 3, base + 2);
   }
-  const ao = (px, pz, ht) => {
-    let n = 0; const seen = new Set();
-    for (const ox of [-0.25, 0.25]) for (const oz of [-0.25, 0.25]) {
-      const cx = Math.floor(px + ox), cz = Math.floor(pz + oz), k = cx + ',' + cz;
-      if (seen.has(k)) continue; seen.add(k);
-      if (H(cx, cz) > ht + 0.25) n++;
+  function tri(a, b, c, t, sh) { // einfarbiges Dreieck mit Mitte der Kachel
+    const base = P.length / 3; P.push(...a, ...b, ...c);
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
+    for (let i = 0; i < 3; i++) N.push(n[0], n[1], n[2]);
+    const [u0, v0, u1, v1] = uvT(t); const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+    U.push(u0, v1, u1, v1, um, v0);
+    for (let i = 0; i < 3; i++) C.push(sh, sh, sh);
+    I.push(base, base + 1, base + 2);
+  }
+  // --- Klassifizierung (Oberwelt) ---
+  const N2 = w.W * w.H, cls = new Uint8Array(N2), height = w.height.slice(), kind = w.kind.slice();
+  const CL_TREE = 1, CL_SIGN = 2, CL_BUILD = 3;
+  const buildings = [];
+  if (outdoor) {
+    for (let cy = 0; cy < w.H; cy++) for (let cx = 0; cx < w.W; cx++) {
+      const i = idx(cx, cy); if (kind[i] !== 1) continue;
+      const tl = tileOf(cx, cy, 0, 0), bl = tileOf(cx, cy, 0, 1);
+      const any14 = [tl, tileOf(cx, cy, 1, 0), bl, tileOf(cx, cy, 1, 1)].includes(0x14);
+      const TR = [0x2a, 0x2b, 0x3a, 0x3b];
+      if ([tl, tileOf(cx, cy, 1, 0), bl, tileOf(cx, cy, 1, 1)].every(t => TR.includes(t))) { cls[i] = CL_TREE; height[i] = 0; }
+      else if (tl === 0x46 && bl === 0x56) { cls[i] = CL_SIGN; height[i] = 0; }
+      else if (any14) { kind[i] = 3; height[i] = -0.18; }
+      else if (bl === 0x55) height[i] = 0.55;
     }
-    return 1 - 0.2 * Math.min(n, 2.5);
-  };
+    const seen = new Uint8Array(N2);
+    for (let i = 0; i < N2; i++) {
+      if (kind[i] !== 1 || cls[i] || seen[i] || height[i] === 0.55) continue;
+      const st = [i], cells = []; seen[i] = 1; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+      while (st.length) { const c = st.pop(); cells.push(c); const x = c % w.W, y = (c / w.W) | 0;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!inG(nx, ny)) continue; const n = idx(nx, ny);
+          if (!seen[n] && kind[n] === 1 && !cls[n] && height[n] !== 0.55) { seen[n] = 1; st.push(n); } } }
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1; let doors = 0;
+      for (let x = x0; x <= x1; x++) { const n = idx(x, y1); if (kind[n] !== 1 && tileOf(x, y1, 0, 1) === 0x1b) doors++; }
+      if (bw >= 2 && bh >= 2 && bw <= 10 && bh <= 8 && cells.length + doors === bw * bh) {
+        const F = bh >= 4 ? 4 : bh >= 3 ? 3 : 2, wallH = F * 0.5;
+        for (const c of cells) { cls[c] = CL_BUILD; height[c] = wallH; }
+        buildings.push({ x0, y0, x1, y1, F, wallH });
+      }
+    }
+  }
+  // Bodentextur unter Bäumen und Schildern: häufigste Bodenkachel
+  const cnt = new Map(); let floorT = 0, best = -1;
+  for (let i = 0; i < N2; i++) if (kind[i] === 0) { const cx = i % w.W, cy = (i / w.W) | 0; const t = tileOf(cx, cy, 0, 0); const c = (cnt.get(t) || 0) + 1; cnt.set(t, c); if (c > best) { best = c; floorT = t; } }
+  const H = (cx, cy) => inG(cx, cy) ? height[idx(cx, cy)] : 0;
+  const tall = (cx, cy, ht) => inG(cx, cy) && (height[idx(cx, cy)] > ht + 0.25 || cls[idx(cx, cy)] === CL_TREE);
+  const ao = (px, pz, ht) => { let n = 0; const seen = new Set();
+    for (const ox of [-0.25, 0.25]) for (const oz of [-0.25, 0.25]) { const cx = Math.floor(px + ox), cz = Math.floor(pz + oz), k = cx * 9999 + cz; if (seen.has(k)) continue; seen.add(k); if (tall(cx, cz, ht)) n++; }
+    return 1 - 0.18 * Math.min(n, 2.5); };
+  // --- Blöcke, Boden ---
   for (let cy = 0; cy < w.H; cy++) for (let cx = 0; cx < w.W; cx++) {
-    const h = w.height[cy * w.W + cx];
-    // Oberseite
+    const i = idx(cx, cy), cl = cls[i];
+    if (cl === CL_BUILD) continue;
+    const h = height[i];
     for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
       const x0 = cx + sx * 0.5, z0 = cy + sy * 0.5, x1 = x0 + 0.5, z1 = z0 + 0.5;
       const sh = h <= 0.05 ? [ao(x0, z0, h), ao(x1, z0, h), ao(x1, z1, h), ao(x0, z1, h)] : [1, 1, 1, 1];
-      quad([x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1], [0, 1, 0], tileOf(cx, cy, sx, sy), sh);
+      const t = (cl === CL_TREE || cl === CL_SIGN) ? floorT : tileOf(cx, cy, sx, sy);
+      quad([x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1], t, sh);
     }
-    // Seiten
-    const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]];
-    for (const [dx, dz] of sides) {
-      const nh = H(cx + dx, cy + dz); if (h <= nh + 0.001) continue;
+    for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const ni = inG(cx + dx, cy + dz) ? idx(cx + dx, cy + dz) : -1;
+      const nh = ni < 0 ? 0 : (cls[ni] === CL_BUILD ? 99 : height[ni]); if (h <= nh + 0.001) continue;
       const span = h - nh, rows = Math.max(1, Math.round(span / 0.5));
       for (let r = 0; r < rows; r++) {
-        const yb = nh + span * r / rows, yt = nh + span * (r + 1) / rows;
-        const trow = (rows - 1 - r) % 2 === 0 ? 1 : 0;
-        const shB = r === 0 ? 0.68 : 0.9, shT = 0.95;
+        const yb = nh + span * r / rows, yt = nh + span * (r + 1) / rows, trow = (rows - 1 - r) % 2 === 0 ? 1 : 0;
+        const shB = r === 0 && nh <= 0.05 ? 0.66 : 0.9, shT = 0.97;
         for (let col = 0; col < 2; col++) {
-          const t = tileOf(cx, cy, col, trow);
-          const a0 = col * 0.5, a1 = a0 + 0.5;
-          let tl, tr, br, bl, n;
-          if (dz === 1) { const z = cy + 1; tl = [cx + a0, yt, z]; tr = [cx + a1, yt, z]; br = [cx + a1, yb, z]; bl = [cx + a0, yb, z]; n = [0, 0, 1]; }
-          else if (dz === -1) { const z = cy; tl = [cx + 1 - a0, yt, z]; tr = [cx + 1 - a1, yt, z]; br = [cx + 1 - a1, yb, z]; bl = [cx + 1 - a0, yb, z]; n = [0, 0, -1]; }
-          else if (dx === 1) { const x = cx + 1; tl = [x, yt, cy + 1 - a0]; tr = [x, yt, cy + 1 - a1]; br = [x, yb, cy + 1 - a1]; bl = [x, yb, cy + 1 - a0]; n = [1, 0, 0]; }
-          else { const x = cx; tl = [x, yt, cy + a0]; tr = [x, yt, cy + a1]; br = [x, yb, cy + a1]; bl = [x, yb, cy + a0]; n = [-1, 0, 0]; }
-          quad(tl, tr, br, bl, n, t, [shT, shT, shB, shB]);
+          const t = tileOf(cx, cy, col, trow), a0 = col * 0.5, a1 = a0 + 0.5; let tl, tr, br, bl;
+          if (dz === 1) { const z = cy + 1; tl = [cx + a0, yt, z]; tr = [cx + a1, yt, z]; br = [cx + a1, yb, z]; bl = [cx + a0, yb, z]; }
+          else if (dz === -1) { const z = cy; tl = [cx + 1 - a0, yt, z]; tr = [cx + 1 - a1, yt, z]; br = [cx + 1 - a1, yb, z]; bl = [cx + 1 - a0, yb, z]; }
+          else if (dx === 1) { const x = cx + 1; tl = [x, yt, cy + 1 - a0]; tr = [x, yt, cy + 1 - a1]; br = [x, yb, cy + 1 - a1]; bl = [x, yb, cy + 1 - a0]; }
+          else { const x = cx; tl = [x, yt, cy + a0]; tr = [x, yt, cy + a1]; br = [x, yb, cy + a1]; bl = [x, yb, cy + a0]; }
+          quad(tl, tr, br, bl, t, [shT, shT, shB, shB]);
         }
       }
     }
   }
+  // --- Häuser: Fassade vorne, Wände, Satteldach ---
+  for (const b of buildings) {
+    const { x0, y0, x1, y1, F, wallH } = b; const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    const gy0 = (y1 + 1) * 2 - F, zf = y1 + 1, zb = y0, xl = x0, xr = x1 + 1;
+    const wallT = tileG(x0 * 2 + 1, (y1 + 1) * 2 - 1 - (F > 2 ? 1 : 0));
+    // Vorderseite (Süden) Kachel für Kachel, unverzerrt
+    for (let r = 0; r < F; r++) for (let c = 0; c < bw * 2; c++) {
+      const t = tileG(x0 * 2 + c, gy0 + r), yt = wallH - r * 0.5, yb = yt - 0.5, xa = xl + c * 0.5;
+      const sb = r === F - 1 ? 0.75 : 1;
+      quad([xa, yt, zf], [xa + 0.5, yt, zf], [xa + 0.5, yb, zf], [xa, yb, zf], t, [1, 1, sb, sb]);
+    }
+    // Seiten und Rückwand mit Wandkachel
+    const rowsH = Math.round(wallH / 0.5);
+    for (let r = 0; r < rowsH; r++) {
+      const yt = wallH - r * 0.5, yb = yt - 0.5, sb = r === rowsH - 1 ? 0.7 : 0.92;
+      for (let c = 0; c < bw * 2; c++) { const xa = xr - c * 0.5; quad([xa, yt, zb], [xa - 0.5, yt, zb], [xa - 0.5, yb, zb], [xa, yb, zb], wallT, [0.92, 0.92, sb, sb]); }
+      for (let c = 0; c < bh * 2; c++) {
+        const za = zf - c * 0.5; quad([xl, yt, za - 0.5], [xl, yt, za], [xl, yb, za], [xl, yb, za - 0.5], wallT, [0.92, 0.92, sb, sb]);
+        const zz = zb + c * 0.5; quad([xr, yt, zz + 0.5], [xr, yt, zz], [xr, yb, zz], [xr, yb, zz + 0.5], wallT, [0.92, 0.92, sb, sb]);
+      }
+    }
+    // Dach: Dachkacheln (alles über der Fassade) über die ganze Tiefe, First in der Mitte
+    const R = Math.max(1, bh * 2 - F), ov = 0.18, rh = Math.min(1.25, 0.35 + bh * 0.22);
+    const zA = zb - ov, zB = zf + ov, zr = (zA + zB) / 2, half = (zB - zA) / 2, xA = xl - ov, xB = xr + ov;
+    const yAt = z => wallH + rh * (1 - Math.abs(z - zr) / half);
+    const dz = (zB - zA) / R, dx = (xB - xA) / (bw * 2);
+    for (let r = 0; r < R; r++) for (let c = 0; c < bw * 2; c++) {
+      const t = tileG(x0 * 2 + c, y0 * 2 + r);
+      const za = zA + r * dz, zz = za + dz, xa = xA + c * dx, xz = xa + dx;
+      const cuts = (za < zr && zz > zr) ? [za, zr, zz] : [za, zz];
+      for (let k = 0; k < cuts.length - 1; k++) {
+        const q0 = cuts[k], q1 = cuts[k + 1], v0 = (q0 - za) / dz, v1 = (q1 - za) / dz;
+        const sh = q1 <= zr + 1e-6 ? 0.86 : 1.05;
+        quad([xa, yAt(q0), q0], [xz, yAt(q0), q0], [xz, yAt(q1), q1], [xa, yAt(q1), q1], t, [sh, sh, sh, sh], [0, v0, 1, v1]);
+      }
+    }
+    // Giebel
+    tri([xl, wallH, zb], [xl, wallH, zf], [xl, wallH + rh, zr], wallT, 0.85);
+    tri([xr, wallH, zf], [xr, wallH, zb], [xr, wallH + rh, zr], wallT, 0.85);
+  }
+  // --- Schilder ---
+  for (let i = 0; i < N2; i++) if (cls[i] === CL_SIGN) {
+    const cx = i % w.W, cy = (i / w.W) | 0, x0 = cx + 0.18, x1 = cx + 0.82, zc = cy + 0.55, yb = 0.42, yt = 0.98;
+    quad([x0, yt, zc], [x0 + 0.32, yt, zc], [x0 + 0.32, (yt + yb) / 2, zc], [x0, (yt + yb) / 2, zc], tileOf(cx, cy, 0, 0), [1, 1, 1, 1]);
+    quad([x0 + 0.32, yt, zc], [x1, yt, zc], [x1, (yt + yb) / 2, zc], [x0 + 0.32, (yt + yb) / 2, zc], tileOf(cx, cy, 1, 0), [1, 1, 1, 1]);
+    quad([x0, (yt + yb) / 2, zc], [x0 + 0.32, (yt + yb) / 2, zc], [x0 + 0.32, yb, zc], [x0, yb, zc], tileOf(cx, cy, 0, 1), [1, 1, 1, 1]);
+    quad([x0 + 0.32, (yt + yb) / 2, zc], [x1, (yt + yb) / 2, zc], [x1, yb, zc], [x0 + 0.32, yb, zc], tileOf(cx, cy, 1, 1), [1, 1, 1, 1]);
+    quad([x1, yt, zc - 0.06], [x0, yt, zc - 0.06], [x0, yb, zc - 0.06], [x1, yb, zc - 0.06], tileOf(cx, cy, 0, 1), [0.6, 0.6, 0.6, 0.6]);
+    const px = cx + 0.46; quad([px, yb, zc - 0.03], [px + 0.08, yb, zc - 0.03], [px + 0.08, 0, zc - 0.03], [px, 0, zc - 0.03], tileOf(cx, cy, 0, 1), [0.5, 0.5, 0.4, 0.4]);
+  }
+  const top = new Float32Array(N2);
+  for (let i = 0; i < N2; i++) top[i] = cls[i] === CL_TREE ? 2.0 : Math.max(0, height[i]);
+  for (const b of buildings) { const rh = Math.min(1.25, 0.35 + (b.y1 - b.y0 + 1) * 0.22); for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) top[idx(x, y)] = b.wallH + rh; }
+  w.top = top;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
@@ -1157,26 +1348,83 @@ function buildWorld(w) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   g.setIndex(I);
   const mesh = new THREE.Mesh(g, worldMat); worldRoot.add(mesh); worldMeshes.push(mesh);
+  // --- Bäume ---
+  const TP = [], TN = [], TC = [];
+  const pushShape = (base, sx, sy, sz, ox, oy, oz, col, rot) => {
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    for (let k = 0; k < base.length; k += 9) {
+      const v = [];
+      for (let j = 0; j < 3; j++) { const x = base[k + j * 3] * sx, y = base[k + j * 3 + 1] * sy, z = base[k + j * 3 + 2] * sz; v.push([x * cr - z * sr + ox, y + oy, x * sr + z * cr + oz]); }
+      const e1 = v[1].map((q, j) => q - v[0][j]), e2 = v[2].map((q, j) => q - v[0][j]);
+      let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1;
+      const lift = 0.85 + 0.25 * Math.max(0, n[1] / l);
+      for (const p of v) { TP.push(...p); TN.push(n[0] / l, n[1] / l, n[2] / l); TC.push(col[0] * lift, col[1] * lift, col[2] * lift); }
+    }
+  };
+  let trees = 0;
+  for (let i = 0; i < N2; i++) if (cls[i] === CL_TREE) {
+    const cx = i % w.W, cy = (i / w.W) | 0, r = hash2(cx, cy), r2 = hash2(cy + 7, cx + 3);
+    const ox = cx + 0.5 + (r - 0.5) * 0.12, oz = cy + 0.5 + (r2 - 0.5) * 0.12, s = 0.9 + r * 0.22;
+    const g1 = [0.16 + r * 0.06, 0.42 + r2 * 0.1, 0.17 + r * 0.05], g2 = [0.24 + r2 * 0.06, 0.55 + r * 0.08, 0.2];
+    pushShape(boxBase, 0.16, 0.9, 0.16, ox, 0.45, oz, [0.36, 0.24, 0.13], r * 3);
+    pushShape(icoBase, 0.56 * s, 0.5 * s, 0.56 * s, ox, 1.05 * s, oz, g1, r * 6);
+    pushShape(icoBase, 0.4 * s, 0.42 * s, 0.4 * s, ox, 1.55 * s, oz, g2, r2 * 6);
+    trees++;
+  }
+  if (trees) {
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.Float32BufferAttribute(TP, 3));
+    tg.setAttribute('normal', new THREE.Float32BufferAttribute(TN, 3));
+    tg.setAttribute('color', new THREE.Float32BufferAttribute(TC, 3));
+    const tm = new THREE.Mesh(tg, treeMat); worldRoot.add(tm); worldMeshes.push(tm);
+  }
   // Boden außerhalb
-  const pc = palRGB(worldPal())[1]; const out = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: w.hd.ts === 0 ? new THREE.Color().setRGB(pc[0] / 255, pc[1] / 255, pc[2] / 255, THREE.SRGBColorSpace) : new THREE.Color('#07070c') }));
+  const pc = palRGB(worldPal())[outdoor ? 1 : 3];
+  const out = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: outdoor ? new THREE.Color().setRGB(pc[0] / 255, pc[1] / 255, pc[2] / 255, THREE.SRGBColorSpace) : new THREE.Color('#07070c') }));
   out.rotation.x = -Math.PI / 2; out.position.set(w.W / 2, -0.25, w.H / 2); worldRoot.add(out); worldMeshes.push(out);
-  // Umgebung je nach Ort
-  const outdoor = w.hd.ts === 0;
-  if (outdoor) { skyU.top.value.set('#4f9dff'); skyU.sunAmt.value = 1; scene.fog.color.set('#d4ecff'); hemi.intensity = 0.85; sunL.intensity = 0.55; }
-  else { skyU.top.value.set('#06060c'); skyU.bot.value.set('#141320'); skyU.sunAmt.value = 0; scene.fog.color.set('#0b0b14'); hemi.intensity = 1.0; sunL.intensity = 0.3; }
+  lastOutdoor = outdoor; setOutdoorSky(outdoor);
+  if (outdoor) { hemi.intensity = 0.85; sunL.intensity = 0.6; } else { hemi.intensity = 1.0; sunL.intensity = 0.3; }
 }
 
-// ---------- Figuren (Billboards) ----------
-const MAXQ = 40;
+// ---------- Figuren: je Figur ein hochskaliertes Bild ----------
+const grpCv = document.createElement('canvas'); grpCv.width = grpCv.height = 512;
+const grpCtx = grpCv.getContext('2d');
+const grpTex = new THREE.CanvasTexture(grpCv); grpTex.magFilter = THREE.NearestFilter; grpTex.minFilter = THREE.LinearFilter; grpTex.generateMipmaps = false; grpTex.colorSpace = THREE.SRGBColorSpace;
+const grpCache = new Map(); let grpNext = 0;
+const MAXQ = 16;
 const sprGeo = new THREE.BufferGeometry();
 const sprPos = new Float32Array(MAXQ * 12), sprUV = new Float32Array(MAXQ * 8), sprIdx = [];
 for (let i = 0; i < MAXQ; i++) { const b = i * 4; sprIdx.push(b, b + 3, b + 1, b + 1, b + 3, b + 2); }
 sprGeo.setAttribute('position', new THREE.BufferAttribute(sprPos, 3).setUsage(THREE.DynamicDrawUsage));
 sprGeo.setAttribute('uv', new THREE.BufferAttribute(sprUV, 2).setUsage(THREE.DynamicDrawUsage));
 sprGeo.setIndex(sprIdx);
-const sprMesh = new THREE.Mesh(sprGeo, new THREE.MeshBasicMaterial({ map: sprTex, alphaTest: 0.5, side: THREE.DoubleSide, color: '#f2f2f2' }));
+const sprMesh = new THREE.Mesh(sprGeo, new THREE.MeshBasicMaterial({ map: grpTex, alphaTest: 0.5, side: THREE.DoubleSide, color: '#f4f4f4' }));
 sprMesh.frustumCulled = false; worldRoot.add(sprMesh);
 const camLocal = new THREE.Vector3();
+function groupSlot(list, mx, my) {
+  const pal = palRGB(worldPal());
+  let key = gb.io[0x48] + ',' + gb.io[0x49] + ',' + gb.sgb.palVersion;
+  for (const i of list) key += '|' + (oamSnap[i * 4 + 1] - 8 - mx) + ',' + (oamSnap[i * 4] - 16 - my) + ',' + oamSnap[i * 4 + 2] + ',' + (oamSnap[i * 4 + 3] & 0x70);
+  for (let i = 0; i < 16; i++) key += ',' + gb.vram[oamSnap[list[0] * 4 + 2] * 16 + i];
+  if (grpCache.has(key)) return grpCache.get(key);
+  if (grpNext >= 64) { grpCache.clear(); grpNext = 0; }
+  const slot = grpNext++;
+  const src = new Uint8Array(256).fill(4);
+  for (const i of list) {
+    const sx = oamSnap[i * 4 + 1] - 8 - mx, sy = oamSnap[i * 4] - 16 - my, t = oamSnap[i * 4 + 2], fl = oamSnap[i * 4 + 3];
+    const obp = (fl & 0x10) ? gb.io[0x49] : gb.io[0x48];
+    tileRaw(t * 16, rawBuf);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const px = sx + x, py = sy + y; if (px < 0 || py < 0 || px > 15 || py > 15) continue;
+      const c = rawBuf[((fl & 0x40) ? 7 - y : y) * 8 + ((fl & 0x20) ? 7 - x : x)]; if (!c) continue;
+      src[py * 16 + px] = (obp >> (c * 2)) & 3;
+    }
+  }
+  const up = up4(src, 16, 16), img = grpCtx.createImageData(64, 64);
+  for (let k = 0; k < 4096; k++) { const v = up[k]; if (v === 4) continue; const c = pal[v]; img.data[k * 4] = c[0]; img.data[k * 4 + 1] = c[1]; img.data[k * 4 + 2] = c[2]; img.data[k * 4 + 3] = 255; }
+  grpCtx.putImageData(img, (slot & 7) * 64, (slot >> 3) * 64); grpTex.needsUpdate = true;
+  grpCache.set(key, slot); return slot;
+}
 function updateSprites(fx, fy) {
   camera.getWorldPosition(camLocal); worldRoot.worldToLocal(camLocal);
   const groups = new Map();
@@ -1187,28 +1435,20 @@ function updateSprites(fx, fy) {
   }
   let q = 0;
   for (const [, list] of groups) {
+    if (q >= MAXQ) break;
     let mx = 1e9, my = 1e9;
     for (const i of list) { mx = Math.min(mx, oamSnap[i * 4 + 1] - 8); my = Math.min(my, oamSnap[i * 4] - 16); }
     const isPlayer = mx >= 62 && mx <= 66 && my >= 58 && my <= 62;
     if (isPlayer && view === 'ego') continue;
+    const slot = groupSlot(list, mx, my);
     const cxw = fx + (mx - 64) / 16 + 0.5, czw = fy + (my + 4 - 64) / 16 + 0.5;
-    let fx2 = cxw - camLocal.x, fz2 = czw - camLocal.z; const len = Math.hypot(fx2, fz2) || 1; fx2 /= len; fz2 /= len;
-    const rx = -fz2, rz = fx2;
-    for (const i of list) {
-      if (q >= MAXQ) break;
-      const sy = oamSnap[i * 4] - 16, sx = oamSnap[i * 4 + 1] - 8, t = oamSnap[i * 4 + 2], fl = oamSnap[i * 4 + 3];
-      const dx = sx - mx, dy = sy - my;
-      const l = (dx - 8) / 16, r = l + 0.5, top = 1 - dy / 16, bot = top - 0.5;
-      const p = q * 12;
-      const set = (k, a, yv) => { sprPos[p + k * 3] = cxw + rx * a; sprPos[p + k * 3 + 1] = yv; sprPos[p + k * 3 + 2] = czw + rz * a; };
-      set(0, l, top); set(1, r, top); set(2, r, bot); set(3, l, bot);
-      const h = (fl & 0x10) ? 128 : 0;
-      let u0 = (h + (t & 15) * 8) / 256, u1 = u0 + 8 / 256, v0 = 1 - ((t >> 4) * 8) / 128, v1 = v0 - 8 / 128;
-      if (fl & 0x20) [u0, u1] = [u1, u0];
-      if (fl & 0x40) [v0, v1] = [v1, v0];
-      const u = q * 8; sprUV.set([u0, v0, u1, v0, u1, v1, u0, v1], u);
-      q++;
-    }
+    let dx = cxw - camLocal.x, dz = czw - camLocal.z; const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
+    const rx = -dz, rz = dx, p = q * 12;
+    const set = (k, a, yv) => { sprPos[p + k * 3] = cxw + rx * a; sprPos[p + k * 3 + 1] = yv; sprPos[p + k * 3 + 2] = czw + rz * a; };
+    set(0, -0.5, 1); set(1, 0.5, 1); set(2, 0.5, 0); set(3, -0.5, 0);
+    const u0 = (slot & 7) * 64 / 512, v0 = 1 - (slot >> 3) * 64 / 512, u1 = u0 + 64 / 512, v1 = v0 - 64 / 512;
+    sprUV.set([u0, v0, u1, v0, u1, v1, u0, v1], q * 8);
+    q++;
   }
   for (let k = q * 12; k < MAXQ * 12; k++) sprPos[k] = 0;
   sprGeo.attributes.position.needsUpdate = true; sprGeo.attributes.uv.needsUpdate = true;
@@ -1219,13 +1459,15 @@ const scrCv = document.createElement('canvas'); scrCv.width = 160; scrCv.height 
 const scrCtx = scrCv.getContext('2d'); const scrImg = scrCtx.createImageData(160, 144);
 const scrTex = new THREE.CanvasTexture(scrCv); scrTex.magFilter = THREE.NearestFilter; scrTex.minFilter = THREE.LinearFilter; scrTex.generateMipmaps = false; scrTex.colorSpace = THREE.SRGBColorSpace;
 const hud = new THREE.Group(); scene.add(hud);
-const panel = new THREE.Group(); hud.add(panel);
-const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: scrTex, fog: false, toneMapped: false }));
-const bezel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#1b1530', fog: false }));
-bezel.position.z = -0.01; panel.add(bezel); panel.add(screenMesh);
-screenMesh.renderOrder = 10; bezel.renderOrder = 9; screenMesh.material.depthTest = false; bezel.material.depthTest = false;
-panel.visible = false;
-const panelState = { w: 0, h: 0, y: 0, z: -2, tilt: 0, vis: 0 };
+function makePanel(tex) {
+  const g = new THREE.Group();
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false, depthTest: false }));
+  const bez = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#1b1530', fog: false, depthTest: false }));
+  bez.position.z = -0.01; scr.renderOrder = 11; bez.renderOrder = 10; g.add(bez); g.add(scr);
+  g.size = (w, h) => { scr.scale.set(w, h, 1); bez.scale.set(w + 0.06, h + 0.06, 1); };
+  g.visible = false; return g;
+}
+const panel = makePanel(scrTex); hud.add(panel);
 let hudYaw = 0;
 function drawScreen() {
   if (gb.sgb.mask === 1) return;
@@ -1237,8 +1479,8 @@ function drawScreen() {
     d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255;
   }
   scrCtx.putImageData(scrImg, 0, 0); scrTex.needsUpdate = true;
+  for (const t of cropTexes) t.needsUpdate = true;
 }
-// VR-Hinweistexte
 const toastCv = document.createElement('canvas'); toastCv.width = 512; toastCv.height = 96;
 const toastTex = new THREE.CanvasTexture(toastCv); toastTex.colorSpace = THREE.SRGBColorSpace;
 const toastMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.15), new THREE.MeshBasicMaterial({ map: toastTex, transparent: true, fog: false, depthTest: false }));
@@ -1251,16 +1493,122 @@ function vrToast(msg) {
   toastTex.needsUpdate = true; toastMesh.visible = true; toastUntil = performance.now() + 1800;
 }
 
+// ---------- Kampfarena ----------
+const arena = new THREE.Group(); arena.visible = false; scene.add(arena);
+const cropTexes = [];
+function cropTex(x0, y0, x1, y1) { const t = scrTex.clone(); t.offset.set(x0 * 8 / 160, 1 - (y1 + 1) * 8 / 144); t.repeat.set((x1 - x0 + 1) * 8 / 160, (y1 - y0 + 1) * 8 / 144); cropTexes.push(t); return t; }
+const groundMat = new THREE.MeshLambertMaterial({ color: '#86c46a' });
+const ground = new THREE.Mesh(new THREE.CircleGeometry(14, 64), groundMat); ground.rotation.x = -Math.PI / 2; arena.add(ground);
+const platMat = new THREE.MeshLambertMaterial({ color: '#5e9b4a' });
+const platE = new THREE.Mesh(new THREE.CircleGeometry(1, 40), platMat); platE.rotation.x = -Math.PI / 2; platE.scale.set(1.9, 1.2, 1); platE.position.set(0.6, 0.01, -5.2); arena.add(platE);
+const platP = platE.clone(); platP.scale.set(1.2, 0.85, 1); platP.position.set(-1.1, 0.01, -2.5); arena.add(platP);
+function makeBB() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide }));
+  m.cv = cv; m.ctx = cv.getContext('2d'); m.tex = tex; m.key = ''; m.bottom = 1; m.maxCount = 1;
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.25, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; m.shadow = shadow;
+  arena.add(m); arena.add(shadow); return m;
+}
+const enemyBB = makeBB(), playerBB = makeBB();
+const fxCv = document.createElement('canvas'); fxCv.width = 160; fxCv.height = 144;
+const fxCtx = fxCv.getContext('2d'), fxImg = fxCtx.createImageData(160, 144);
+const fxTex = new THREE.CanvasTexture(fxCv); fxTex.magFilter = THREE.NearestFilter; fxTex.colorSpace = THREE.SRGBColorSpace;
+const fxPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: fxTex, transparent: true, alphaTest: 0.5, depthWrite: false, fog: false }));
+fxPlane.scale.set(4.4, 3.96, 1); fxPlane.position.set(-0.2, 1.5, -3.6); fxPlane.renderOrder = 5; arena.add(fxPlane);
+const hpEnemy = makePanel(cropTex(0, 0, 11, 3)); hpEnemy.size(1.44, 0.48); hpEnemy.position.set(-1.0, 2.55, -4.6); arena.add(hpEnemy);
+const hpPlayer = makePanel(cropTex(9, 7, 19, 11)); hpPlayer.size(1.1, 0.5); hpPlayer.position.set(1.25, 1.15, -2.3); arena.add(hpPlayer);
+const textPanel = makePanel(cropTex(0, 12, 19, 17)); textPanel.size(1.4, 0.42); hud.add(textPanel);
+const gbaTexCache = new Map();
+function gbaCanvas(dex, back) {
+  const k = dex + (back ? 'b' : 'f'); if (gbaTexCache.has(k)) return gbaTexCache.get(k);
+  const idx = back ? gbaPics.back[dex] : gbaPics.front[dex], pal = gbaPics.pal[dex]; if (!idx) return null;
+  const up = up4(idx, 64, 64), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(256, 256); let bottom = 0;
+  for (let i = 0; i < 65536; i++) { const v = up[i]; if (!v) continue; const c = pal[v]; img.data[i * 4] = (c & 31) * 8.23; img.data[i * 4 + 1] = ((c >> 5) & 31) * 8.23; img.data[i * 4 + 2] = ((c >> 10) & 31) * 8.23; img.data[i * 4 + 3] = 255; bottom = Math.max(bottom, i >> 8); }
+  ctx.putImageData(img, 0, 0); const r = { cv, bottom: (bottom + 1) / 256 }; gbaTexCache.set(k, r); return r;
+}
+// Bild aus dem Game-Boy-Kampfbildschirm ausschneiden (Hintergrund außen transparent)
+function cropGB(bb, x0, y0, w, h) {
+  const fb = gb.fb, src = new Uint8Array(w * h); let key = 0, count = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = fb[(y0 + y) * 160 + x0 + x]; src[y * w + x] = v; key = (key * 31 + v) | 0; if (v) count++; }
+  const k = 'gb' + key; if (bb.key === k) return count;
+  const T = new Uint8Array(w * h), st = [];
+  for (let x = 0; x < w; x++) { st.push(x, (h - 1) * w + x); } for (let y = 0; y < h; y++) { st.push(y * w, y * w + w - 1); }
+  while (st.length) { const i = st.pop(); if (T[i] || src[i] !== 0) continue; T[i] = 1; const x = i % w, y = (i / w) | 0; if (x > 0) st.push(i - 1); if (x < w - 1) st.push(i + 1); if (y > 0) st.push(i - w); if (y < h - 1) st.push(i + w); }
+  for (let i = 0; i < w * h; i++) if (T[i]) src[i] = 4;
+  const up = up4(src, w, h), W = w * 4, Hh = h * 4, pal = palRGB(gb.sgb.attr[((y0 >> 3) + 2) * 20 + (x0 >> 3) + 2]);
+  const img = bb.ctx.createImageData(256, 256); let bottom = 0;
+  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const v = up[y * W + x]; if (v === 4) continue; const c = pal[v], o = ((y + (256 - Hh)) * 256 + x + ((256 - W) >> 1)) * 4; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255; bottom = Math.max(bottom, y + 256 - Hh); }
+  bb.ctx.clearRect(0, 0, 256, 256); bb.ctx.putImageData(img, 0, 0); bb.tex.needsUpdate = true; bb.key = k; bb.bottom = (bottom + 1) / 256;
+  return count;
+}
+function regionCount(x0, y0, w, h) { let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (gb.fb[(y0 + y) * 160 + x0 + x]) n++; return n; }
+const tm = (x, y) => gb.read(GW.ADDR.tileMap + y * 20 + x);
+function battleLayout() { return tm(0, 12) === 0x79 && tm(19, 12) === 0x7b && tm(0, 17) === 0x7d && tm(19, 17) === 0x7e; }
+let lastHitPulse = 0, prevEnemyCount = 0, prevPlayerCount = 0;
+function updateBattleSide(bb, opts) {
+  const { x0, y0, outTiles, speciesAddr, back, size, pos } = opts;
+  const count = regionCount(x0, y0, 56, 56);
+  const out = outTiles();
+  const sp = gb.read(speciesAddr), dex = dexOrder && sp > 0 && sp <= 190 ? dexOrder[sp - 1] : 0;
+  let usedGba = false;
+  if (gbaPics && out && dex >= 1 && dex <= 151) {
+    const r = gbaCanvas(dex, back);
+    if (r) { const k = 'gba' + dex + back; if (bb.key !== k) { bb.ctx.clearRect(0, 0, 256, 256); bb.ctx.drawImage(r.cv, 0, 0); bb.tex.needsUpdate = true; bb.key = k; bb.bottom = r.bottom; } usedGba = true; }
+  }
+  if (!usedGba) cropGB(bb, x0, y0, 56, 56);
+  if (count > bb.maxCount) bb.maxCount = count;
+  const frac = Math.min(1, count / Math.max(1, bb.maxCount));
+  bb.visible = count > 20;
+  const sz = size * (usedGba ? 1.12 : 1);
+  bb.scale.set(sz, sz, 1);
+  const sink = frac < 0.75 ? (1 - frac) * sz : 0;
+  bb.position.set(pos[0], sz * (0.5 - (1 - bb.bottom)) - sink + 0.02, pos[2]);
+  bb.shadow.position.set(pos[0], 0.015, pos[2]); bb.shadow.scale.setScalar(sz * 0.34); bb.shadow.visible = bb.visible;
+  return count;
+}
+function updateArena() {
+  camera.getWorldPosition(tmpV);
+  const enemyOut = () => tm(2, 2) === 0x71 && tm(3, 2) === 0x62;
+  const playerOut = () => tm(10, 9) === 0x71 && tm(11, 9) === 0x62;
+  const ec = updateBattleSide(enemyBB, { x0: 96, y0: 0, outTiles: enemyOut, speciesAddr: ADDR_ENEMY, back: false, size: 2.5, pos: [0.6, 0, -5.2] });
+  const pcn = updateBattleSide(playerBB, { x0: 8, y0: 40, outTiles: playerOut, speciesAddr: ADDR_PLAYER, back: true, size: 1.5, pos: [-1.1, 0, -2.5] });
+  // Treffer: Bild blinkt kurz weg -> Vibration
+  const now = performance.now();
+  if (((prevEnemyCount > 40 && ec < 10) || (prevPlayerCount > 40 && pcn < 10)) && now - lastHitPulse > 250) { pulse(0.6, 60); lastHitPulse = now; }
+  prevEnemyCount = ec; prevPlayerCount = pcn;
+  // Billboards zum Spieler drehen
+  const inv = arena.worldToLocal(tmpV.clone());
+  for (const bb of [enemyBB, playerBB]) bb.rotation.set(0, Math.atan2(inv.x - bb.position.x, inv.z - bb.position.z), 0);
+  hpEnemy.lookAt(tmpV); hpEnemy.visible = enemyOut(); hpPlayer.visible = playerOut();
+  hpPlayer.lookAt(tmpV);
+  // Effekte (Sprites des Kampfbildschirms)
+  const d = fxImg.data, ofb = gb.objFb, pal = palRGB(gb.sgb.attr[9 * 20 + 10]);
+  for (let i = 0; i < 23040; i++) { const v = ofb[i]; if (v === 255) { d[i * 4 + 3] = 0; continue; } const c = pal[v]; d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
+  fxCtx.putImageData(fxImg, 0, 0); fxTex.needsUpdate = true;
+  fxPlane.lookAt(tmpV);
+}
+function enterArena() {
+  camera.getWorldPosition(tmpV); camera.getWorldQuaternion(tmpQ); tmpE.setFromQuaternion(tmpQ, 'YXZ');
+  arena.position.set(tmpV.x, xrMode ? 0 : 0, tmpV.z); arena.rotation.set(0, tmpE.y, 0);
+  enemyBB.maxCount = playerBB.maxCount = 1; enemyBB.key = playerBB.key = '';
+  groundMat.color.set(lastOutdoor ? '#86c46a' : '#6d6a80'); platMat.color.set(lastOutdoor ? '#5e9b4a' : '#55526a');
+  pulse(0.5, 140);
+}
+
 // ---------- Eingabe ----------
 let touchKeys = 0, touchTurbo = false;
 const kb = new Set(); let mouse = null, lookYaw = 0, lookPitch = 0;
-const KEYMAP = { ArrowRight: 4, KeyD: 4, ArrowLeft: 5, KeyA: 5, ArrowUp: 6, KeyW: 6, ArrowDown: 7, KeyS: 7, KeyK: 0, KeyX: 0, KeyJ: 1, KeyZ: 1, Enter: 3, ShiftLeft: 2, ShiftRight: 2 };
+const KEYDIR = { ArrowRight: [1, 0], KeyD: [1, 0], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+const KEYBTN = { KeyK: 0, KeyX: 0, KeyJ: 1, KeyZ: 1, Enter: 3, ShiftLeft: 2, ShiftRight: 2 };
 addEventListener('keydown', e => {
   if (!gb || $('intro').style.display !== 'none') return;
-  if (e.code in KEYMAP || e.code === 'Space') e.preventDefault();
+  if (e.code in KEYDIR || e.code in KEYBTN || e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
   kb.add(e.code);
-  if (e.code === 'KeyQ') actL(); if (e.code === 'KeyE') actR();
+  if (e.code === 'KeyQ') actL(); if (e.code === 'KeyE') actR(); if (e.code === 'KeyC') cycleCtrl();
   if (e.code === 'F5') { e.preventDefault(); quickSave(); } if (e.code === 'F9') { e.preventDefault(); quickLoad(); }
 });
 addEventListener('keyup', e => kb.delete(e.code));
@@ -1270,65 +1618,65 @@ $('c').addEventListener('pointermove', e => { if (!mouse) return; lookYaw -= (e.
 $('c').addEventListener('pointerup', () => mouse = null);
 const edge = {};
 function rise(name, v) { const r = v && !edge[name]; edge[name] = v; return r; }
-const stickDir = { left: 0 };
-function stickToDpad(x, y, prev) {
-  const ax = Math.abs(x), ay = Math.abs(y), on = 0.5, off = 0.3;
-  let bits = 0;
-  if (Math.max(ax, ay) < (prev ? off : on)) return 0;
-  if (ax > ay) bits = x > 0 ? 1 << 4 : 1 << 5; else bits = y > 0 ? 1 << 7 : 1 << 6;
-  return bits;
+const DIRS = [[1, 0, 1 << 4], [-1, 0, 1 << 5], [0, -1, 1 << 6], [0, 1, 1 << 7]];
+let lastDir = 0, dirActive = false;
+// Richtung aus einem Vektor (x rechts, y runter) wählen, mit Hysterese
+function vecToDir(x, y, relative) {
+  const len = Math.hypot(x, y);
+  if (len < (dirActive ? 0.3 : 0.5)) { dirActive = false; lastDir = 0; return 0; }
+  x /= len; y /= len;
+  if (relative) {
+    const h = headYaw(), a = h - worldRoot.rotation.y, c = Math.cos(a), s = Math.sin(a);
+    const lx = x * c + y * s, lz = -x * s + y * c; x = lx; y = lz;
+  }
+  let best = 0, bd = -2;
+  for (const [dx, dy, bit] of DIRS) { const d = dx * x + dy * y; if (d > bd) { bd = d; best = bit; } }
+  if (dirActive && lastDir) { const cur = DIRS.find(q => q[2] === lastDir); if (cur[0] * x + cur[1] * y > 0.42) best = lastDir; }
+  dirActive = true; lastDir = best; return best;
 }
+function headYaw() { camera.getWorldQuaternion(tmpQ); tmpE.setFromQuaternion(tmpQ, 'YXZ'); return tmpE.y; }
 let snapCool = 0;
 function pollInput() {
-  let k = touchKeys; turbo = kb.has('Space') || touchTurbo;
-  for (const [code, bit] of Object.entries(KEYMAP)) if (kb.has(code)) k |= 1 << bit;
-  // Gamepads (Standard-Belegung)
+  let k = touchKeys & 0x0f, vx = 0, vy = 0; turbo = kb.has('Space') || touchTurbo;
+  for (const [code, [dx, dy]] of Object.entries(KEYDIR)) if (kb.has(code)) { vx += dx; vy += dy; }
+  for (const [code, bit] of Object.entries(KEYBTN)) if (kb.has(code)) k |= 1 << bit;
+  if (touchKeys & 16) vx += 1; if (touchKeys & 32) vx -= 1; if (touchKeys & 64) vy -= 1; if (touchKeys & 128) vy += 1;
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const p of pads) {
     if (!p) continue;
-    if (p.mapping !== 'standard') { k |= touchPad(p); continue; }
     const b = i => p.buttons[i] && p.buttons[i].pressed;
-    if (b(0)) k |= 1; if (b(1)) k |= 2; if (b(8)) k |= 4; if (b(9)) k |= 8;
-    if (b(15)) k |= 16; if (b(14)) k |= 32; if (b(12)) k |= 64; if (b(13)) k |= 128;
-    k |= stickToDpad(p.axes[0], p.axes[1], stickDir.pad); stickDir.pad = stickToDpad(p.axes[0], p.axes[1], stickDir.pad);
-    if (rise('padL', b(4))) actL(); if (rise('padR', b(5))) actR();
-    if (b(6) || b(7)) turbo = true;
+    if (p.mapping === 'standard') {
+      if (b(0)) k |= 1; if (b(1)) k |= 2; if (b(8)) k |= 4; if (b(9)) k |= 8;
+      if (b(15)) vx += 1; if (b(14)) vx -= 1; if (b(12)) vy -= 1; if (b(13)) vy += 1;
+      vx += p.axes[0] || 0; vy += p.axes[1] || 0;
+      if (rise('padL' + p.index, b(4))) actL(); if (rise('padR' + p.index, b(5))) actR();
+      if (b(6) || b(7)) turbo = true;
+    } else {
+      const hand = p.hand || (/left/i.test(p.id) ? 'left' : /right/i.test(p.id) ? 'right' : '');
+      const ax = p.axes.length >= 4 ? [p.axes[2], p.axes[3]] : [p.axes[0] || 0, p.axes[1] || 0];
+      if (hand === 'right') { if (b(4)) k |= 1; if (b(5)) k |= 2; if (rise('npR' + p.index, b(0))) actR(); if (b(1)) turbo = true; }
+      else { vx += ax[0]; vy += ax[1]; if (hand === 'left') { if (b(4)) k |= 4; if (b(5) || b(3)) k |= 8; if (rise('npL' + p.index, b(0))) actL(); } else { if (b(0)) k |= 1; if (b(1)) k |= 2; } }
+    }
   }
-  // VR-Controller
   const ses = renderer.xr.getSession();
   if (ses) for (const src of ses.inputSources) {
     const p = src.gamepad; if (!p) continue;
     const b = i => p.buttons[i] && p.buttons[i].pressed;
     const ax = p.axes.length >= 4 ? [p.axes[2], p.axes[3]] : [p.axes[0] || 0, p.axes[1] || 0];
     if (src.handedness === 'left') {
-      const d = stickToDpad(ax[0], ax[1], stickDir.left); stickDir.left = d; k |= d;
+      vx += ax[0]; vy += ax[1];
       if (b(4)) k |= 4; if (b(5) || b(3)) k |= 8;
       if (rise('vrL', b(0))) actL();
-      if (rise('vrLG', b(1))) cycleTurn();
+      if (rise('vrLG', b(1))) cycleCtrl();
     } else if (src.handedness === 'right') {
       if (b(4)) k |= 1; if (b(5)) k |= 2;
       if (rise('vrR', b(0))) actR();
       if (b(1)) turbo = true;
-      if (turnMode === 'off' && snapCool <= 0 && Math.abs(ax[0]) > 0.7) { manualYaw += ax[0] > 0 ? -Math.PI / 4 : Math.PI / 4; snapCool = 0.35; }
+      if (snapCool <= 0 && Math.abs(ax[0]) > 0.7 && mode !== 'battle') { manualYaw += ax[0] > 0 ? -Math.PI / 4 : Math.PI / 4; snapCool = 0.35; }
     }
   }
-  return k;
-}
-// Quest-Controller und andere Pads ohne Standard-Belegung (xr-standard: 0 Trigger, 1 Griff, 3 Stick, 4 A/X, 5 B/Y)
-function touchPad(p) {
-  const b = i => p.buttons[i] && p.buttons[i].pressed;
-  const hand = p.hand || (/left/i.test(p.id) ? 'left' : /right/i.test(p.id) ? 'right' : '');
-  const ax = p.axes.length >= 4 ? [p.axes[2], p.axes[3]] : [p.axes[0] || 0, p.axes[1] || 0];
-  let k = 0; const id = 'np' + p.index;
-  if (hand === 'right') {
-    if (b(4)) k |= 1; if (b(5)) k |= 2;
-    if (rise(id + 'R', b(0))) actR(); if (b(1)) turbo = true;
-    const d = stickToDpad(ax[0], ax[1], stickDir[id]); stickDir[id] = d; k |= d;
-  } else {
-    const d = stickToDpad(ax[0], ax[1], stickDir[id]); stickDir[id] = d; k |= d;
-    if (hand === 'left') { if (b(4)) k |= 4; if (b(5) || b(3)) k |= 8; if (rise(id + 'L', b(0))) actL(); }
-    else { if (b(0)) k |= 1; if (b(1)) k |= 2; if (b(2)) k |= 4; if (b(3)) k |= 8; }
-  }
+  const relative = ctrl === 'blick' && (mode === 'world' || mode === 'dialog') && world;
+  k |= vecToDir(vx, vy, relative);
   return k;
 }
 function pulse(strength, ms) {
@@ -1338,23 +1686,26 @@ function pulse(strength, ms) {
 const VIEWS = { ego: 'Ego', schulter: 'Schulter', diorama: 'Diorama' };
 function actL() { override = override === 'auto' ? 'screen' : 'auto'; $('b-screen').textContent = 'Bildschirm: ' + (override === 'auto' ? 'Auto' : 'Immer'); toast(override === 'auto' ? 'Bildschirm automatisch' : 'Spielbildschirm eingeblendet'); }
 function actR() { const order = ['ego', 'schulter', 'diorama']; view = order[(order.indexOf(view) + 1) % 3]; $('b-view').textContent = 'Ansicht: ' + VIEWS[view]; toast('Ansicht: ' + VIEWS[view]); }
+function cycleCtrl() {
+  ctrl = ctrl === 'blick' ? 'klassisch' : 'blick';
+  if (ctrl === 'blick') { manualYaw = worldRoot.rotation.y; yaw = 0; } else { manualYaw = 0; yaw = worldRoot.rotation.y; }
+  const n = ctrl === 'blick' ? 'Blickrichtung' : 'Klassisch'; $('b-turn').textContent = 'Steuerung: ' + n; toast('Steuerung: ' + n);
+}
 
 // ---------- Emulation pro Frame ----------
-let hashTick = 0;
+let hashTick = 0, bumpFrames = 0;
 function emuFrame(keys) {
   for (let b = 0; b < 8; b++) gb.setKey(b, !!(keys & (1 << b)));
   gb.runFrame();
   oamSnap.set(gb.oam);
-  // Welt prüfen
   const hd = GW.readHeader(gb), valid = GW.headerValid(hd) && (gb.io[0x40] & 0x80);
   if (valid && (++hashTick % 6 === 0 || !world || hd.map !== world.hd.map)) {
     const h = GW.mapHash(gb);
     if (h !== worldHash) {
-      if (pendingHash === h) { const w = GW.readWorld(gb, hd.ts === 0 ? 6 : 1); if (w) { world = w; worldHash = h; buildWorld(w); snapFine(); updateAtlases(true); } pendingHash = null; }
+      if (pendingHash === h) { const w = GW.readWorld(gb, hd.ts === 0 ? 6 : 1); if (w) { const newMap = !world || world.hd.map !== w.hd.map; world = w; worldHash = h; updateAtlases(true); buildWorld(w); snapFine(); if (newMap) realignPending = true; } pendingHash = null; }
       else pendingHash = h;
     }
   }
-  // Feine Position aus dem Bildlauf
   prevFine = { x: fine.x, y: fine.y };
   const scx = gb.io[0x43], scy = gb.io[0x42];
   if (world && valid && world.hd.map === hd.map) {
@@ -1362,23 +1713,24 @@ function emuFrame(keys) {
     if (!lastHdr || lastHdr.map !== hd.map || Math.abs(lastHdr.x - hd.x) > 2 || Math.abs(lastHdr.y - hd.y) > 2 || !lastScroll) { fine = { ...pc }; prevFine = { ...pc }; }
     else {
       const dx = ((scx - lastScroll.x + 128) & 255) - 128, dy = ((scy - lastScroll.y + 128) & 255) - 128;
-      if (mode !== 'screen' && Math.abs(dx) <= 8 && Math.abs(dy) <= 8) { fine.x += dx / 16; fine.y += dy / 16; }
+      if (mode !== 'screen' && mode !== 'battle' && Math.abs(dx) <= 8 && Math.abs(dy) <= 8) { fine.x += dx / 16; fine.y += dy / 16; }
       if (dx === 0 && dy === 0 && gb.read(GW.ADDR.walk) === 0) still++; else still = 0;
       if (still > 3 || Math.abs(fine.x - pc.x) > 1.5 || Math.abs(fine.y - pc.y) > 1.5) fine = { ...pc };
     }
-    lastHdr = hd;
-    world.hd.x = hd.x; world.hd.y = hd.y;
+    lastHdr = hd; world.hd.x = hd.x; world.hd.y = hd.y;
   }
   lastScroll = { x: scx, y: scy };
-  // Blickrichtung
   const face = gb.read(GW.ADDR.facing);
   const fy = { 0: Math.PI, 4: 0, 8: -Math.PI / 2, 12: Math.PI / 2 }[face];
-  if (fy !== undefined && mode !== 'screen') yawTarget = fy;
+  if (fy !== undefined && mode !== 'screen' && mode !== 'battle') yawTarget = fy;
+  if (realignPending && fy !== undefined && mode === 'world') { if (ctrl === 'blick') manualYaw = fy + headYaw(); realignPending = false; }
+  // Gegen Wand gelaufen -> leichtes Vibrieren
+  if (mode === 'world' && (keys & 0xf0) && still > 6) { if (++bumpFrames % 24 === 8) pulse(0.18, 35); } else bumpFrames = 0;
   // Modus bestimmen
   let m = mode;
   const playerOam = (() => { for (let i = 0; i < 40; i++) if (gb.oam[i * 4] === 76 && gb.oam[i * 4 + 1] === 72) return true; return false; })();
   const inBattle = gb.read(GW.ADDR.battle);
-  if (valid && (inBattle === 1 || inBattle === 2)) m = 'screen';
+  if (valid && (inBattle === 1 || inBattle === 2)) m = battleLayout() ? 'battle' : 'screen';
   else if (!valid || !world) { if (!(gb.io[0x40] & 0x80) && world) m = mode; else m = 'screen'; }
   else if (still > 1) {
     const diff = GW.screenDiff(gb, world);
@@ -1387,12 +1739,12 @@ function emuFrame(keys) {
     else m = 'world';
   }
   if (m === candMode) candCount++; else { candMode = m; candCount = 0; }
-  if (candMode !== mode && candCount >= 2) {
-    if (candMode === 'screen' && mode === 'world') pulse(0.5, 120);
+  if (candMode !== mode && candCount >= (candMode === 'battle' ? 4 : 2)) {
+    if (candMode === 'battle' && mode !== 'battle') enterArena();
+    else if (candMode === 'screen' && mode === 'world') pulse(0.5, 120);
     mode = candMode;
   }
-  if (mode !== 'screen') updateAtlases(false);
-  // Batterie-Speicher sichern
+  if (mode !== 'screen' && mode !== 'battle') updateAtlases(false);
   if (gb.ramDirty && gb.frames % 180 === 0) { gb.ramDirty = false; idb.set('sram:' + romKey, gb.ram.slice()); }
 }
 function snapFine() { const hd = GW.readHeader(gb); fine = { x: hd.x + 6 + world.ring * 2, y: hd.y + 6 + world.ring * 2 }; prevFine = { ...fine }; lastHdr = hd; }
@@ -1402,14 +1754,21 @@ const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpE = new THRE
 function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * t; }
 function updateRig(dt, alpha) {
   if (!world) return;
-  if (turnMode === 'off') yaw = 0;
-  else if (turnMode === 'snap') yaw = yawTarget;
-  else yaw = angLerp(yaw, yawTarget, 1 - Math.exp(-dt * 14));
+  if (ctrl === 'blick') yaw = 0; else yaw = angLerp(yaw, yawTarget, 1 - Math.exp(-dt * 14));
   const th = yaw + manualYaw;
   const px = prevFine.x + (fine.x - prevFine.x) * alpha + 0.5, pz = prevFine.y + (fine.y - prevFine.y) * alpha + 0.5;
-  let s = S, off = new THREE.Vector3();
-  if (view === 'schulter') off.set(0, -2.6, -3.4);
+  let s = S; const off = new THREE.Vector3();
+  if (view === 'schulter') {
+    // Kamera über Dächer und Bäume hinter der Figur heben
+    let hmax = 0;
+    if (world.top) { const bx = -Math.sin(th), bz = Math.cos(th);
+      for (let k = 0; k <= 3; k++) { const cx = Math.floor(px + bx * k * 0.8), cz = Math.floor(pz + bz * k * 0.8); if (cx >= 0 && cz >= 0 && cx < world.W && cz < world.H) hmax = Math.max(hmax, world.top[cz * world.W + cx]); } }
+    const want = hmax > 0.8 ? Math.max(2.6, hmax * S + 2.4 - 1.6) : 2.6, wantB = hmax > 0.8 ? 1.6 : 3.4;
+    shoulderY += (want - shoulderY) * Math.min(1, dt * 4); shoulderB += (wantB - shoulderB) * Math.min(1, dt * 4);
+    off.set(0, -shoulderY, -shoulderB);
+  }
   if (view === 'diorama') { s = 0.06; off.set(0, xrMode ? 0.85 : 0.9, xrMode ? -0.75 : -1.0); }
+  if (view !== 'ego' && ctrl === 'blick' && xrMode) { const h = headYaw(); off.applyAxisAngle(new THREE.Vector3(0, 1, 0), h); }
   worldRoot.scale.setScalar(s);
   worldRoot.rotation.set(0, th, 0);
   tmpV.set(px * s, 0, pz * s).applyAxisAngle(new THREE.Vector3(0, 1, 0), th);
@@ -1417,15 +1776,15 @@ function updateRig(dt, alpha) {
   scene.fog.near = view === 'diorama' ? 500 : view === 'schulter' ? 20 : 14;
   scene.fog.far = view === 'diorama' ? 600 : view === 'schulter' ? 80 : 70;
   skyU.sun.value.set(0.4, 0.5, -0.6).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), th);
-  if (!xrMode) { camera.position.set(0, view === 'diorama' ? 1.45 : 1.6, 0); camera.rotation.set(lookPitch + (view === 'diorama' ? -0.55 : view === 'schulter' ? -0.85 : 0), lookYaw, 0); }
+  if (!xrMode) { camera.position.set(0, view === 'diorama' ? 1.45 : 1.6, 0); camera.rotation.set(lookPitch + (view === 'diorama' ? -0.55 : view === 'schulter' ? -Math.atan2(shoulderY + 1.6 - 0.8, shoulderB) : 0), lookYaw, 0); }
 }
 function updatePanel(dt) {
   const showFull = mode === 'screen' || override === 'screen' || !world;
   const showDialog = !showFull && mode === 'dialog' && dialogBox;
+  const battle = mode === 'battle' && override !== 'screen';
   camera.getWorldPosition(tmpV); hud.position.copy(tmpV);
   camera.getWorldQuaternion(tmpQ); tmpE.setFromQuaternion(tmpQ, 'YXZ');
-  const target = tmpE.y;
-  let diff = ((target - hudYaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  let diff = ((tmpE.y - hudYaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
   if (Math.abs(diff) > 0.45 || showFull) hudYaw += diff * (1 - Math.exp(-dt * (showFull ? 3 : 4)));
   hud.rotation.set(xrMode ? 0 : tmpE.x, hudYaw, 0, 'YXZ');
   let tw, th2, ty, tz, tilt;
@@ -1440,22 +1799,19 @@ function updatePanel(dt) {
   }
   const vis = showFull || showDialog;
   panel.visible = vis;
-  if (vis) {
-    panel.position.set(0, ty, tz); panel.rotation.set(-tilt, 0, 0);
-    screenMesh.scale.set(tw, th2, 1); bezel.scale.set(tw + 0.08, th2 + 0.08, 1);
-    if (!xrMode) panel.position.y += 0;
-  }
-  // Bildschirm-Modus: Welt ausblenden, Kino-Umgebung
-  const theater = (mode === 'screen' || !world);
-  worldRoot.visible = !theater;
+  if (vis) { panel.position.set(0, ty, tz); panel.rotation.set(-tilt, 0, 0); panel.size(tw, th2); }
+  textPanel.visible = battle; if (battle) { textPanel.position.set(0, xrMode ? -0.62 : -0.5, -1.2); textPanel.rotation.set(-0.6, 0, 0); }
+  arena.visible = battle;
+  const theater = !battle && (mode === 'screen' || mode === 'battle' || !world);
+  worldRoot.visible = !theater && !battle;
   dust.visible = theater;
   if (theater) { skyU.top.value.set('#1a1440'); skyU.bot.value.set('#0b0a18'); skyU.sunAmt.value = 0; dust.rotation.y += dt * 0.03; }
-  else if (world && world.hd.ts === 0) { skyU.top.value.set('#4f9dff'); skyU.sunAmt.value = 1; }
-  else { skyU.top.value.set('#06060c'); skyU.bot.value.set('#141320'); }
-  if (xrMode === 'ar') sky.visible = false; else sky.visible = true;
+  else setOutdoorSky(battle ? lastOutdoor : (world && world.hd.ts === 0));
+  scene.fog.near = battle ? 30 : scene.fog.near; scene.fog.far = battle ? 90 : scene.fog.far;
+  sky.visible = xrMode !== 'ar';
   sky.position.copy(tmpV);
   if (toastMesh.visible && performance.now() > toastUntil) toastMesh.visible = false;
-  return vis;
+  return vis || battle;
 }
 
 // ---------- Hauptschleife ----------
@@ -1471,9 +1827,12 @@ function tickAll(dt, emuN) {
       while (acc >= FRAME && n < (turbo ? 10 : 4)) { emuFrame(keys); acc -= FRAME; n++; }
       if (acc > FRAME * 4) acc = 0;
     }
-    updateRig(dt, Math.min(1, acc / FRAME));
-    if (world && worldRoot.visible) updateSprites(prevFine.x + (fine.x - prevFine.x) * Math.min(1, acc / FRAME), prevFine.y + (fine.y - prevFine.y) * Math.min(1, acc / FRAME));
-    if (updatePanel(dt) && n > 0) drawScreen();
+    const a = Math.min(1, acc / FRAME);
+    updateRig(dt, a);
+    if (world && worldRoot.visible) updateSprites(prevFine.x + (fine.x - prevFine.x) * a, prevFine.y + (fine.y - prevFine.y) * a);
+    const showing = updatePanel(dt);
+    if (n > 0 && showing) drawScreen();
+    if (n > 0 && arena.visible) updateArena();
   }
   renderer.render(scene, camera);
 }
@@ -1500,7 +1859,7 @@ function startAudio() {
   } catch (e) { audio = null; }
 }
 
-// ---------- ROM laden ----------
+// ---------- ROMs laden ----------
 async function bootRom(bytes, saved) {
   startAudio();
   const sr = audio ? audio.sampleRate : 48000;
@@ -1511,6 +1870,9 @@ async function bootRom(bytes, saved) {
   let sum = 0; for (let i = 0; i < bytes.length; i += 97) sum = (sum * 31 + bytes[i]) | 0;
   romKey = (sum >>> 0).toString(16);
   const title = String.fromCharCode(...bytes.slice(0x134, 0x143)).replace(/\0.*$/, '').trim();
+  // Zuordnung interne Nummer -> Pokédex-Nummer aus dem ROM
+  const sig = [112, 115, 32, 35, 21, 100, 34, 80, 2, 103]; dexOrder = null;
+  for (let i = 0; i < bytes.length - 200 && !dexOrder; i++) { let ok = true; for (let j = 0; j < sig.length; j++) if (bytes[i + j] !== sig[j]) { ok = false; break; } if (ok) dexOrder = bytes.slice(i, i + 190); }
   const sram = await idb.get('sram:' + romKey);
   if (sram && sram.length) { gb.ram.set(sram.length > gb.ram.length ? sram.slice(0, gb.ram.length) : sram); }
   world = null; worldHash = 0; mode = 'screen';
@@ -1520,16 +1882,28 @@ async function bootRom(bytes, saved) {
   window.__gb = gb;
 }
 window.__bootRom = bootRom;
+function packPics(p) { const out = new Uint8Array(151 * 8224); for (let n = 1; n <= 151; n++) { const o = (n - 1) * 8224; if (p.front[n]) out.set(p.front[n], o); if (p.back[n]) out.set(p.back[n], o + 4096); out.set(new Uint8Array(p.pal[n].buffer), o + 8192); } return out; }
+function unpackPics(b) { const p = { front: [], back: [], pal: [] }; for (let n = 1; n <= 151; n++) { const o = (n - 1) * 8224; p.front[n] = b.slice(o, o + 4096); p.back[n] = b.slice(o + 4096, o + 8192); p.pal[n] = new Uint16Array(b.slice(o + 8192, o + 8224).buffer); } return p; }
+function setPics(p) { gbaPics = p; gbaTexCache.clear(); $('gbastatus').textContent = 'Farbige Kampf-Pokémon aktiv (151 Pokémon aus deiner GBA-Datei).'; }
+window.__loadGba = bytes => { const p = window.GBAPics.extract(bytes, 151); if (!p) return false; setPics(p); idb.set('gbapics', packPics(p)); return true; };
+$('gbafile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('gbastatus').textContent = 'Lese Grafiken aus…';
+  const buf = new Uint8Array(await f.arrayBuffer());
+  if (!window.__loadGba(buf)) $('gbastatus').textContent = 'In dieser Datei habe ich keine Pokémon-Grafiken gefunden. Erwartet wird Feuerrot oder Blattgrün.';
+});
+idb.get('gbapics').then(b => { if (b && b.length === 151 * 8224) setPics(unpackPics(b instanceof Uint8Array ? b : new Uint8Array(b))); }).catch(() => {});
 $('romfile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   const buf = new Uint8Array(await f.arrayBuffer());
   if (buf.length < 0x8000) { $('status').textContent = 'Das sieht nicht nach einem Game-Boy-ROM aus.'; return; }
+  if (buf.length > 4 * 1024 * 1024) { $('status').textContent = 'Das ist eine GBA-Datei. Lade sie unten bei den farbigen Kampfgrafiken.'; return; }
   await bootRom(buf, false);
 });
 idb.get('rom').then(r => { if (r && r.length) { $('resume').hidden = false; $('resume').onclick = async () => { await bootRom(r instanceof Uint8Array ? r : new Uint8Array(r), true); }; } }).catch(() => {});
 
 function enterPlay() {
-  $('intro').style.display = 'none'; $('bar').style.display = 'flex'; if (padOn) $('pad').style.display = 'flex';
+  $('intro').style.display = 'none'; $('bar').style.display = 'flex'; if (padOn && !xrMode) $('pad').style.display = 'flex';
   startAudio();
 }
 $('deskbtn').onclick = () => { enterPlay(); toast('Pfeiltasten, K = A, J = B, Enter = Start'); };
@@ -1537,20 +1911,14 @@ let lastXrError = '';
 async function startXR(kind) {
   const modeName = kind === 'ar' ? 'immersive-ar' : 'immersive-vr';
   if (!navigator.xr) { showXrHelp('Dieser Browser bietet hier kein WebXR an (navigator.xr fehlt).'); return; }
-  // requestSession muss direkt im Klick passieren, deshalb zuerst und ohne vorheriges await
-  const tries = [
-    { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] },
-    { optionalFeatures: ['local-floor'] },
-    {},
-  ];
-  let ses = null, errs = [];
+  const tries = [{ optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }, { optionalFeatures: ['local-floor'] }, {}];
+  let ses = null; const errs = [];
   for (const opt of tries) {
     try { ses = await navigator.xr.requestSession(modeName, opt); break; }
     catch (e) { errs.push(e.name + ': ' + e.message); if (e.name === 'SecurityError' || e.name === 'NotAllowedError') break; }
   }
   if (!ses) { lastXrError = errs.join(' | '); showXrHelp('Die Brille hat die VR-Sitzung abgelehnt.', lastXrError); return; }
-  enterPlay();
-  xrMode = kind;
+  xrMode = kind; enterPlay(); $('pad').style.display = 'none';
   if (kind === 'ar') { view = 'diorama'; $('b-view').textContent = 'Ansicht: Diorama'; }
   camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
   let ok = false;
@@ -1559,7 +1927,8 @@ async function startXR(kind) {
     catch (e) { errs.push('Raum ' + space + ': ' + e.message); }
   }
   if (!ok) { try { await ses.end(); } catch (e) {} xrMode = null; camera.position.set(0, 1.6, 0); lastXrError = errs.join(' | '); showXrHelp('Die VR-Sitzung startete, aber kein Raum-Bezug war verfügbar.', lastXrError); return; }
-  ses.addEventListener('end', () => { xrMode = null; camera.position.set(0, 1.6, 0); });
+  realignPending = true;
+  ses.addEventListener('end', () => { xrMode = null; camera.position.set(0, 1.6, 0); if (padOn) $('pad').style.display = 'flex'; });
   toast(kind === 'ar' ? 'AR-Diorama' : 'Willkommen in der Taschenwelt');
 }
 async function xrReport() {
@@ -1589,11 +1958,9 @@ async function showXrHelp(msg, detail) {
 $('vrbtn').onclick = () => startXR('vr');
 $('arbtn').onclick = () => startXR('ar');
 $('b-vr').onclick = () => startXR('vr');
-$('b-view').onclick = actR; $('b-screen').onclick = actL;
-function cycleTurn() { turnMode = { smooth: 'snap', snap: 'off', off: 'smooth' }[turnMode]; manualYaw = 0; const n = { smooth: 'weich', snap: 'sofort', off: 'aus (Norden fest)' }[turnMode]; $('b-turn').textContent = 'Drehung: ' + n; toast('Drehung: ' + n); }
-$('b-turn').onclick = cycleTurn;
-addEventListener('pagehide', () => { if (gb && gb.ramDirty) { gb.ramDirty = false; idb.set('sram:' + romKey, gb.ram.slice()); } });
+$('b-view').onclick = actR; $('b-screen').onclick = actL; $('b-turn').onclick = cycleCtrl;
 $('b-sound').onclick = () => { sound = !sound; $('b-sound').textContent = 'Ton: ' + (sound ? 'an' : 'aus'); startAudio(); };
+addEventListener('pagehide', () => { if (gb && gb.ramDirty) { gb.ramDirty = false; idb.set('sram:' + romKey, gb.ram.slice()); } });
 $('xr-check').onclick = () => showXrHelp('Ergebnis für diese Seite.');
 $('b-xrcheck').onclick = () => showXrHelp('Ergebnis für diese Seite.');
 $('xr-close').onclick = () => { $('xrhelp').hidden = true; };
@@ -1614,20 +1981,20 @@ let padOn = true;
 async function quickSave() { if (!gb) return; await idb.set('state:' + romKey, gb.saveState()); toast('Schnell gespeichert'); }
 async function quickLoad() { if (!gb) return; const s = await idb.get('state:' + romKey); if (!s) { toast('Kein Schnellspeicher vorhanden'); return; } gb.loadState(s); gb.tileDirty = true; worldHash = 0; world = null; lastHdr = null; toast('Schnellspeicher geladen'); }
 $('b-qs').onclick = quickSave; $('b-ql').onclick = quickLoad;
-window.__debug = { pause: v => { paused = v; }, step: (n, dt) => { tickAll(dt || 0.5, n); }, key: (k) => { kb.clear(); if (k) kb.add(k); }, get mode() { return mode; }, get world() { return world; }, get fine() { return fine; }, setView: v => { view = v; $('b-view').textContent = 'Ansicht: ' + VIEWS[v]; }, setOverride: o => { override = o; }, enterPlay };
+window.__debug = { pause: v => { paused = v; }, step: (n, dt) => { tickAll(dt || 0.5, n); }, key: (k) => { kb.clear(); if (k) kb.add(k); }, look: (y, p) => { lookYaw = y; lookPitch = p || 0; }, get mode() { return mode; }, get world() { return world; }, get fine() { return fine; }, setView: v => { view = v; $('b-view').textContent = 'Ansicht: ' + VIEWS[v]; }, setOverride: o => { override = o; }, enterPlay, picsPacked: b => setPics(unpackPics(b)) };
 
-// WebXR-Verfügbarkeit
 (async () => {
   let vr = false, ar = false;
   try { if (navigator.xr) { vr = await navigator.xr.isSessionSupported('immersive-vr'); ar = await navigator.xr.isSessionSupported('immersive-ar'); } } catch (e) {}
   if (!vr) { $('vrbtn').textContent = 'VR nicht verfügbar'; $('vrbtn').dataset.na = 1; $('b-vr').hidden = true; }
+  if (ar) $('arbtn').hidden = false;
   const r = await xrReport();
   if (vr && r.pol.startsWith('nein')) $('status').textContent = 'Hinweis: Dieser eingebettete Rahmen sperrt VR. Tippe auf VR-Check für die Lösung.';
-  if (ar) $('arbtn').hidden = false;
   const fix = () => { if ($('vrbtn').dataset.na && !$('vrbtn').disabled) $('vrbtn').disabled = true; };
   new MutationObserver(fix).observe($('vrbtn'), { attributes: true });
 })();
 }
+
 </script>
 </body>
 </html>
